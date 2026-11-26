@@ -664,6 +664,14 @@ button.dshn-cat-toggle:hover{background:var(--dsw-alias-bg-overlay);color:var(--
 .dshn-content .dshn-fold-hidden{display:none!important}
 .dshn-content pre{background:var(--dsw-alias-bg-layer-1);padding:12px 14px;border-radius:8px;overflow-x:auto;font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:.9em}
 .dshn-backdrop{position:fixed;inset:0;z-index:10;background:rgba(0,0,0,.16)}
+.dshn-modal{position:fixed;inset:0;z-index:120;display:flex;align-items:center;justify-content:center;padding:20px}
+.dshn-modal-backdrop{position:absolute;inset:0;background:rgba(0,0,0,.32)}
+.dshn-modal-card{position:relative;z-index:1;background:var(--dsw-alias-bg-overlay);border:1px solid var(--dsw-alias-border-l2);border-radius:12px;padding:18px;box-shadow:0 16px 48px rgba(0,0,0,.24);min-width:320px;max-width:92vw}
+.dshn-modal-title{font-size:15px;font-weight:600;color:var(--dsw-alias-label-primary);margin-bottom:12px}
+.dshn-modal-text{font-size:13px;color:var(--dsw-alias-label-secondary);margin-bottom:14px;line-height:1.6}
+.dshn-modal-actions{display:flex;gap:8px;justify-content:flex-end}
+.dshn-btn-danger{background:#dc2626;border-color:transparent;color:#fff}
+.dshn-btn-danger:hover{background:#b91c1c}
 .dshn-popover{position:absolute;top:calc(100% + 8px);left:0;z-index:20;background:var(--dsw-alias-bg-overlay);border:1px solid var(--dsw-alias-border-l2);border-radius:12px;padding:12px;box-shadow:0 12px 32px rgba(0,0,0,.18);animation:dshn-pop .12s ease}
 @keyframes dshn-pop{from{opacity:0;transform:translateY(-4px)}to{opacity:1;transform:translateY(0)}}
 .dshn-symbol-grid{display:grid;grid-template-columns:repeat(10,1fr);gap:2px;max-width:440px}
@@ -816,6 +824,9 @@ button.dshn-cat-toggle:hover{background:var(--dsw-alias-bg-overlay);color:var(--
       const [activeId, setActiveId] = useState(null);
       const [popover, setPopover] = useState(null); // null | 'symbol' | 'background' | 'link' | 'foreColor' | 'hiliteColor' | 'fontSize' | 'export'
       const [linkUrl, setLinkUrl] = useState('');
+      const [catDialog, setCatDialog] = useState(null); // null | { mode: 'create', parentId } | { mode: 'rename', id }
+      const [catName, setCatName] = useState('');
+      const [catDeleteId, setCatDeleteId] = useState(null);
       const [recentSymbols, setRecentSymbols] = useState(() => readRecentSymbols());
       const [symbolTab, setSymbolTab] = useState(SYMBOL_TABS[0].key);
       const [categoryFilter, setCategoryFilter] = useState('all'); // 'all' | 'none' | categoryId
@@ -1033,6 +1044,42 @@ button.dshn-cat-toggle:hover{background:var(--dsw-alias-bg-overlay);color:var(--
         syncFoldToggles();
       }
 
+      function getCurrentListElement() {
+        const sel = window.getSelection();
+        if (!sel || sel.rangeCount === 0 || !editorRef.current) return null;
+        const range = sel.getRangeAt(0);
+        let node = range.startContainer;
+        if (node.nodeType === 3) node = node.parentElement;
+        while (node && node !== editorRef.current) {
+          if (node.nodeType === 1 && node.tagName === 'LI') return node;
+          node = node.parentElement;
+        }
+        return null;
+      }
+
+      function isEmptyList(li) {
+        return !li.textContent || li.textContent.replace(/\u00A0/g, ' ').trim() === '';
+      }
+
+      function exitList(li) {
+        const ul = li.parentElement;
+        const parent = ul && ul.parentElement;
+        const p = document.createElement('p');
+        p.appendChild(document.createElement('br'));
+        if (parent) {
+          parent.insertBefore(p, ul.nextSibling);
+          li.remove();
+          if (ul.children.length === 0) ul.remove();
+        }
+        const sel = window.getSelection();
+        const r = document.createRange();
+        r.setStart(p, 0);
+        r.collapse(true);
+        sel.removeAllRanges();
+        sel.addRange(r);
+        editorRef.current.focus();
+      }
+
       function onEditorKeyDown(e) {
         if (e.key === 'Tab') {
           e.preventDefault();
@@ -1040,6 +1087,17 @@ button.dshn-cat-toggle:hover{background:var(--dsw-alias-bg-overlay);color:var(--
           if (editorRef.current) {
             // 用 4 个不换行空格，避免普通空格在 HTML 里折叠成一个
             document.execCommand('insertText', false, '\u00A0\u00A0\u00A0\u00A0');
+            saveSelection();
+            commitHtml();
+          }
+          return;
+        }
+        if (e.key === 'Enter') {
+          const li = getCurrentListElement();
+          if (li && editorRef.current.contains(li) && isEmptyList(li)) {
+            e.preventDefault();
+            e.stopPropagation();
+            exitList(li);
             saveSelection();
             commitHtml();
           }
@@ -1126,22 +1184,38 @@ button.dshn-cat-toggle:hover{background:var(--dsw-alias-bg-overlay);color:var(--
       }
 
       function createCategory(parentId) {
-        const name = (window.prompt(t('categoryNamePlaceholder')) || '').trim();
-        if (!name) return;
-        const cat = { id: uid(), name, parentId: parentId || null };
-        setData((d) => ({ ...d, categories: [...d.categories, cat] }));
+        setCatDialog({ mode: 'create', parentId: parentId || null });
+        setCatName('');
       }
 
       function renameCategory(id) {
         const cat = categories.find((c) => c.id === id);
         if (!cat) return;
-        const name = (window.prompt(t('categoryNamePlaceholder'), cat.name) || '').trim();
+        setCatDialog({ mode: 'rename', id });
+        setCatName(cat.name || '');
+      }
+
+      function submitCategory() {
+        const dialog = catDialog;
+        if (!dialog) return;
+        const name = (catName || '').trim();
+        setCatDialog(null);
         if (!name) return;
-        setData((d) => ({ ...d, categories: d.categories.map((c) => (c.id === id ? { ...c, name } : c)) }));
+        if (dialog.mode === 'create') {
+          setData((d) => ({ ...d, categories: [...d.categories, { id: uid(), name, parentId: dialog.parentId }] }));
+        } else {
+          setData((d) => ({ ...d, categories: d.categories.map((c) => (c.id === dialog.id ? { ...c, name } : c)) }));
+        }
       }
 
       function deleteCategory(id) {
-        if (!window.confirm(t('categoryDeleteConfirm'))) return;
+        setCatDeleteId(id);
+      }
+
+      function confirmDeleteCategory() {
+        const id = catDeleteId;
+        setCatDeleteId(null);
+        if (!id) return;
         setData((d) => ({
           ...d,
           categories: d.categories.filter((c) => c.id !== id && c.parentId !== id),
@@ -1265,6 +1339,32 @@ button.dshn-cat-toggle:hover{background:var(--dsw-alias-bg-overlay);color:var(--
           }),
           h('button', { type: 'submit', className: 'dshn-btn dshn-btn-primary' }, t('apply')),
           h('button', { type: 'button', className: 'dshn-btn', onClick: () => setPopover(null) }, t('cancel'))));
+      }
+
+      function categoryDialogCard() {
+        if (!catDialog) return null;
+        return h('div', { className: 'dshn-modal-card' },
+          h('div', { className: 'dshn-modal-title' }, catDialog.mode === 'create' ? t('addCategory') : t('rename')),
+          h('form', {
+            className: 'dshn-linkform',
+            onSubmit: (e) => { e.preventDefault(); submitCategory(); },
+          },
+          h('input', {
+            type: 'text', value: catName, placeholder: t('categoryNamePlaceholder'), autoFocus: true,
+            'aria-label': t('categoryNamePlaceholder'),
+            onChange: (e) => setCatName(e.target.value),
+          }),
+          h('button', { type: 'submit', className: 'dshn-btn dshn-btn-primary' }, t('apply')),
+          h('button', { type: 'button', className: 'dshn-btn', onClick: () => setCatDialog(null) }, t('cancel'))));
+      }
+
+      function deleteCategoryCard() {
+        return h('div', { className: 'dshn-modal-card' },
+          h('div', { className: 'dshn-modal-title' }, t('deleteCategory')),
+          h('div', { className: 'dshn-modal-text' }, t('categoryDeleteConfirm')),
+          h('div', { className: 'dshn-modal-actions' },
+            h('button', { type: 'button', className: 'dshn-btn dshn-btn-danger', onClick: confirmDeleteCategory }, t('deleteCategory')),
+            h('button', { type: 'button', className: 'dshn-btn', onClick: () => setCatDeleteId(null) }, t('cancel'))));
       }
 
       function exportNote(format) {
@@ -1472,6 +1572,12 @@ button.dshn-cat-toggle:hover{background:var(--dsw-alias-bg-overlay);color:var(--
       return h('div', { className: 'dshn-root' },
         h('style', null, CSS),
         popover ? h('div', { className: 'dshn-backdrop', onMouseDown: () => setPopover(null) }) : null,
+        catDialog ? h('div', { className: 'dshn-modal' },
+          h('div', { className: 'dshn-modal-backdrop', onMouseDown: () => setCatDialog(null) }),
+          categoryDialogCard()) : null,
+        catDeleteId ? h('div', { className: 'dshn-modal' },
+          h('div', { className: 'dshn-modal-backdrop', onMouseDown: () => setCatDeleteId(null) }),
+          deleteCategoryCard()) : null,
         header(),
         h('div', { className: 'dshn-body' }, listPane(), editorPane()));
     }
