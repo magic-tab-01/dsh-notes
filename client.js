@@ -47,7 +47,7 @@ window.__ModuleLoader__.load({
       addToNote: 'Add to note',
       sourceFrom: 'From session',
       annotate: 'Annotate', annotRect: 'Box', annotEllipse: 'Circle', annotText: 'Text',
-      annotStroke: 'Width', annotUndo: 'Undo', annotClear: 'Clear', annotNoImage: 'Image unavailable',
+      annotStroke: 'Width', annotUndo: 'Undo', annotClear: 'Clear', annotNoImage: 'Image unavailable', annotOriginal: 'Original',
       fontColor: 'Text color', highlight: 'Highlight', fontSize: 'Font size',
       linkUrl: 'Link URL', linkPlaceholder: 'https://example.com', apply: 'Apply', cancel: 'Cancel',
       'bg.default': 'Default', 'bg.white': 'White', 'bg.paper': 'Paper', 'bg.cream': 'Cream',
@@ -86,7 +86,7 @@ window.__ModuleLoader__.load({
       addToNote: '添加到笔记',
       sourceFrom: '来自会话',
       annotate: '标注', annotRect: '矩形框', annotEllipse: '圆圈', annotText: '文字',
-      annotStroke: '粗细', annotUndo: '撤销', annotClear: '清除', annotNoImage: '图片不可用',
+      annotStroke: '粗细', annotUndo: '撤销', annotClear: '清除', annotNoImage: '图片不可用', annotOriginal: '原始',
       fontColor: '字体颜色', highlight: '高亮', fontSize: '字号',
       linkUrl: '链接地址', linkPlaceholder: 'https://example.com', apply: '确定', cancel: '取消',
       'bg.default': '默认', 'bg.white': '白色', 'bg.paper': '纸张', 'bg.cream': '米色',
@@ -851,6 +851,8 @@ button.dshn-cat-toggle:hover{background:var(--dsw-alias-bg-overlay);color:var(--
 .dshn-annot-stage img{display:block;max-width:100%;max-height:60vh;border-radius:8px}
 .dshn-annot-draw{position:absolute;inset:0;width:100%;height:100%;cursor:crosshair;touch-action:none;user-select:none;-webkit-user-select:none}
 .dshn-annot-textinput{position:absolute;transform:translate(-50%,-100%);background:rgba(0,0,0,.55);border:1px solid var(--dsw-alias-border-l2);border-radius:6px;padding:4px 8px;font-size:14px;min-width:120px;color:#fff;outline:none}
+.dshn-imgmenu-backdrop{position:fixed;inset:0;z-index:130}
+.dshn-imgmenu{position:fixed;z-index:131;display:flex;gap:6px;align-items:center;background:var(--dsw-alias-bg-overlay);border:1px solid var(--dsw-alias-border-l2);border-radius:10px;padding:8px;box-shadow:0 8px 24px rgba(0,0,0,.18)}
 .dshn-popover{position:absolute;top:calc(100% + 8px);left:0;z-index:20;background:var(--dsw-alias-bg-overlay);border:1px solid var(--dsw-alias-border-l2);border-radius:12px;padding:12px;box-shadow:0 12px 32px rgba(0,0,0,.18);animation:dshn-pop .12s ease}
 @keyframes dshn-pop{from{opacity:0;transform:translateY(-4px)}to{opacity:1;transform:translateY(0)}}
 .dshn-symbol-grid{display:grid;grid-template-columns:repeat(10,1fr);gap:2px;max-width:440px}
@@ -1007,6 +1009,7 @@ button.dshn-cat-toggle:hover{background:var(--dsw-alias-bg-overlay);color:var(--
       const [catName, setCatName] = useState('');
       const [catDeleteId, setCatDeleteId] = useState(null);
       const [annot, setAnnot] = useState(null); // null | { imgEl, src, w, h, items }
+      const [imgMenu, setImgMenu] = useState(null); // null | { imgEl, x, y }
       const [recentSymbols, setRecentSymbols] = useState(() => readRecentSymbols());
       const [symbolTab, setSymbolTab] = useState(SYMBOL_TABS[0].key);
       const [categoryFilter, setCategoryFilter] = useState('all'); // 'all' | 'none' | categoryId
@@ -1284,6 +1287,19 @@ button.dshn-cat-toggle:hover{background:var(--dsw-alias-bg-overlay);color:var(--
         }
       }
 
+      function openAnnotFor(img) {
+        if (!editorRef.current || !editorRef.current.contains(img)) return;
+        const wrap = img.closest('.dshn-annot');
+        const ann = wrap ? parseAnnot(wrap) : null;
+        setAnnot({
+          imgEl: img,
+          src: img.getAttribute('src') || '',
+          w: img.naturalWidth || 0,
+          h: img.naturalHeight || 0,
+          items: (ann && ann.items) || [],
+        });
+      }
+
       function onEditorClick(e) {
         const target = e.target;
         const a = target && target.closest ? target.closest('a[data-session-id]') : null;
@@ -1297,16 +1313,29 @@ button.dshn-cat-toggle:hover{background:var(--dsw-alias-bg-overlay);color:var(--
           return;
         }
         if (target && target.tagName === 'IMG' && editorRef.current && editorRef.current.contains(target)) {
-          const wrap = target.closest('.dshn-annot');
-          const ann = wrap ? parseAnnot(wrap) : null;
-          setAnnot({
-            imgEl: target,
-            src: target.getAttribute('src') || '',
-            w: target.naturalWidth || 0,
-            h: target.naturalHeight || 0,
-            items: (ann && ann.items) || [],
-          });
+          setImgMenu({ imgEl: target, x: e.clientX, y: e.clientY });
         }
+      }
+
+      function resizeImage(pct) {
+        if (!imgMenu || !imgMenu.imgEl) return;
+        const img = imgMenu.imgEl;
+        if (pct === 'auto') {
+          img.style.width = '';
+          img.style.height = '';
+        } else {
+          img.style.width = pct + '%';
+          img.style.height = 'auto';
+        }
+        setImgMenu(null);
+        commitHtml();
+      }
+
+      function annotateSelectedImg() {
+        if (!imgMenu || !imgMenu.imgEl) return;
+        const img = imgMenu.imgEl;
+        setImgMenu(null);
+        openAnnotFor(img);
       }
 
       function saveAnnot(newItems) {
@@ -1786,6 +1815,14 @@ button.dshn-cat-toggle:hover{background:var(--dsw-alias-bg-overlay);color:var(--
           deleteCategoryCard()), document.body) : null,
         annot ? createPortal(h(ModalBoundary, { onClose: () => setAnnot(null) },
           h(AnnotationModal, { t, src: annot.src, imgW: annot.w, imgH: annot.h, items: annot.items, onSave: saveAnnot, onCancel: () => setAnnot(null) })), document.body) : null,
+        imgMenu ? createPortal(h('div', { className: 'dshn-imgmenu-backdrop', onMouseDown: () => setImgMenu(null) },
+          h('div', { className: 'dshn-imgmenu', style: { left: imgMenu.x, top: imgMenu.y }, onMouseDown: (e) => e.stopPropagation() },
+            h('button', { type: 'button', className: 'dshn-btn', onClick: () => resizeImage('25') }, '25%'),
+            h('button', { type: 'button', className: 'dshn-btn', onClick: () => resizeImage('50') }, '50%'),
+            h('button', { type: 'button', className: 'dshn-btn', onClick: () => resizeImage('75') }, '75%'),
+            h('button', { type: 'button', className: 'dshn-btn', onClick: () => resizeImage('100') }, '100%'),
+            h('button', { type: 'button', className: 'dshn-btn', onClick: () => resizeImage('auto') }, t('annotOriginal')),
+            h('button', { type: 'button', className: 'dshn-btn dshn-btn-primary', onClick: annotateSelectedImg }, t('annotate')))), document.body) : null,
         header(),
         h('div', { className: 'dshn-body' }, listPane(), editorPane()));
     }
