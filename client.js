@@ -13,6 +13,7 @@ window.__ModuleLoader__.load({
     const React = require('react');
     const { useState, useEffect, useRef } = React;
     const h = React.createElement;
+    const { createPortal } = require('react-dom');
 
     const PANEL_ID = 'notes';
     const NS = 'dshNotes';
@@ -45,6 +46,8 @@ window.__ModuleLoader__.load({
       copy: 'Copy',
       addToNote: 'Add to note',
       sourceFrom: 'From session',
+      annotate: 'Annotate', annotRect: 'Box', annotEllipse: 'Circle', annotText: 'Text',
+      annotStroke: 'Width', annotUndo: 'Undo', annotClear: 'Clear', annotNoImage: 'Image unavailable',
       fontColor: 'Text color', highlight: 'Highlight', fontSize: 'Font size',
       linkUrl: 'Link URL', linkPlaceholder: 'https://example.com', apply: 'Apply', cancel: 'Cancel',
       'bg.default': 'Default', 'bg.white': 'White', 'bg.paper': 'Paper', 'bg.cream': 'Cream',
@@ -82,6 +85,8 @@ window.__ModuleLoader__.load({
       copy: '复制',
       addToNote: '添加到笔记',
       sourceFrom: '来自会话',
+      annotate: '标注', annotRect: '矩形框', annotEllipse: '圆圈', annotText: '文字',
+      annotStroke: '粗细', annotUndo: '撤销', annotClear: '清除', annotNoImage: '图片不可用',
       fontColor: '字体颜色', highlight: '高亮', fontSize: '字号',
       linkUrl: '链接地址', linkPlaceholder: 'https://example.com', apply: '确定', cancel: '取消',
       'bg.default': '默认', 'bg.white': '白色', 'bg.paper': '纸张', 'bg.cream': '米色',
@@ -208,6 +213,166 @@ window.__ModuleLoader__.load({
         .replace(/>/g, '&gt;')
         .replace(/"/g, '&quot;')
         .replace(/'/g, '&#39;');
+    }
+
+    // ---- image annotations (SVG vector overlay) ---------------------------
+
+    const ANNOT_COLORS = ['#ff3b30', '#ff9500', '#ffcc00', '#34c759', '#007aff', '#000000', '#ffffff'];
+
+    function round1(n) { return Math.round(n * 10) / 10; }
+
+    function annotItemSvg(it) {
+      const c = it.color || '#ff3b30';
+      const s = it.stroke != null ? it.stroke : 3;
+      if (it.type === 'rect') {
+        const x = Math.min(it.x0, it.x1), y = Math.min(it.y0, it.y1);
+        const w = Math.abs(it.x1 - it.x0), h = Math.abs(it.y1 - it.y0);
+        return '<rect x="' + round1(x) + '" y="' + round1(y) + '" width="' + round1(w) + '" height="' + round1(h) + '" fill="none" stroke="' + c + '" stroke-width="' + s + '"/>';
+      }
+      if (it.type === 'ellipse') {
+        return '<ellipse cx="' + round1((it.x0 + it.x1) / 2) + '" cy="' + round1((it.y0 + it.y1) / 2) + '" rx="' + round1(Math.abs(it.x1 - it.x0) / 2) + '" ry="' + round1(Math.abs(it.y1 - it.y0) / 2) + '" fill="none" stroke="' + c + '" stroke-width="' + s + '"/>';
+      }
+      if (it.type === 'text') {
+        return '<text x="' + round1(it.x) + '" y="' + round1(it.y) + '" fill="' + c + '" font-size="' + Math.max(14, s * 5) + '" font-family="sans-serif">' + escapeHtml(it.text || '') + '</text>';
+      }
+      return '';
+    }
+
+    function annotSvg(w, h, items) {
+      return '<svg class="dshn-annot-svg" viewBox="0 0 ' + w + ' ' + h + '" preserveAspectRatio="xMidYMid meet" aria-hidden="true">'
+        + (items || []).map(annotItemSvg).join('') + '</svg>';
+    }
+
+    function annotItemReact(it, key) {
+      const c = it.color || '#ff3b30';
+      const s = it.stroke != null ? it.stroke : 3;
+      if (it.type === 'rect') {
+        const x = Math.min(it.x0, it.x1), y = Math.min(it.y0, it.y1);
+        return h('rect', { key, x: round1(x), y: round1(y), width: round1(Math.abs(it.x1 - it.x0)), height: round1(Math.abs(it.y1 - it.y0)), fill: 'none', stroke: c, strokeWidth: s });
+      }
+      if (it.type === 'ellipse') {
+        return h('ellipse', { key, cx: round1((it.x0 + it.x1) / 2), cy: round1((it.y0 + it.y1) / 2), rx: round1(Math.abs(it.x1 - it.x0) / 2), ry: round1(Math.abs(it.y1 - it.y0) / 2), fill: 'none', stroke: c, strokeWidth: s });
+      }
+      if (it.type === 'text') {
+        return h('text', { key, x: round1(it.x), y: round1(it.y), fill: c, fontSize: Math.max(14, s * 5), fontFamily: 'sans-serif' }, it.text || '');
+      }
+      return null;
+    }
+
+    function annotHtml(src, w, h, items) {
+      const data = escapeHtml(JSON.stringify({ w, h, items }));
+      return '<div class="dshn-annot" contenteditable="false" data-annot="' + data + '">'
+        + '<img src="' + src + '" alt=""/>' + annotSvg(w, h, items) + '</div>';
+    }
+
+    function parseAnnot(el) {
+      try {
+        const raw = el.getAttribute('data-annot');
+        if (!raw) return null;
+        const d = JSON.parse(raw);
+        return { w: d.w || 0, h: d.h || 0, items: Array.isArray(d.items) ? d.items : [] };
+      } catch (_e) { return null; }
+    }
+
+    function AnnotationModal({ t, src, imgW, imgH, items, onSave, onCancel }) {
+      const [list, setList] = useState(items || []);
+      const [tool, setTool] = useState('rect');
+      const [color, setColor] = useState('#ff3b30');
+      const [stroke, setStroke] = useState(3);
+      const [draft, setDraft] = useState(null);
+      const [textDraft, setTextDraft] = useState(null);
+      const svgRef = useRef(null);
+
+      const point = (e) => {
+        const svg = svgRef.current;
+        if (!svg) return { x: 0, y: 0 };
+        const r = svg.getBoundingClientRect();
+        return { x: (e.clientX - r.left) / r.width * imgW, y: (e.clientY - r.top) / r.height * imgH };
+      };
+      const commitText = () => {
+        if (textDraft && (textDraft.value || '').trim()) {
+          setList((prev) => prev.concat({ id: uid(), type: 'text', x: textDraft.x, y: textDraft.y, text: textDraft.value.trim(), color, stroke }));
+        }
+        setTextDraft(null);
+      };
+      const onDown = (e) => {
+        e.preventDefault();
+        if (textDraft) commitText();
+        e.currentTarget.setPointerCapture(e.pointerId);
+        if (tool === 'text') {
+          const p = point(e);
+          setTextDraft({ x: p.x, y: p.y, value: '' });
+        } else if (tool === 'rect' || tool === 'ellipse') {
+          const p = point(e);
+          setDraft({ id: uid(), type: tool, x0: p.x, y0: p.y, x1: p.x, y1: p.y, color, stroke });
+        }
+      };
+      const onMove = (e) => {
+        if (!draft) return;
+        const p = point(e);
+        setDraft({ ...draft, x1: p.x, y1: p.y });
+      };
+      const onUp = () => {
+        if (draft) { setList((prev) => prev.concat(draft)); setDraft(null); }
+      };
+      const doSave = () => {
+        let finalList = list;
+        if (textDraft && (textDraft.value || '').trim()) {
+          finalList = list.concat({ id: uid(), type: 'text', x: textDraft.x, y: textDraft.y, text: textDraft.value.trim(), color, stroke });
+        }
+        onSave(finalList);
+      };
+      const tools = [
+        { id: 'rect', label: t('annotRect') },
+        { id: 'ellipse', label: t('annotEllipse') },
+        { id: 'text', label: t('annotText') },
+      ];
+      return h('div', { className: 'dshn-modal' },
+        h('div', { className: 'dshn-modal-backdrop', onMouseDown: onCancel }),
+        h('div', { className: 'dshn-modal-card dshn-annot-card' },
+          h('div', { className: 'dshn-modal-title' }, t('annotate')),
+          h('div', { className: 'dshn-annot-tools' },
+            tools.map((tl) => h('button', { type: 'button', key: tl.id, className: 'dshn-btn' + (tool === tl.id ? ' dshn-btn-primary' : ''), onClick: () => setTool(tl.id) }, tl.label)),
+            h('span', { className: 'dshn-annot-colors' },
+              ANNOT_COLORS.map((c) => h('button', { type: 'button', key: c, className: 'dshn-annot-color' + (color === c ? ' is-active' : ''), style: { background: c }, 'aria-label': c, onClick: () => setColor(c) }))),
+            h('label', { className: 'dshn-annot-stroke' }, t('annotStroke'),
+              h('input', { type: 'range', min: 1, max: 8, value: stroke, onChange: (e) => setStroke(Number(e.target.value)) }))),
+          h('div', { className: 'dshn-annot-stage' },
+            src ? h('img', { src, alt: '', draggable: false }) : h('div', { className: 'dshn-modal-text' }, t('annotNoImage')),
+            h('svg', {
+              ref: svgRef, className: 'dshn-annot-draw', viewBox: '0 0 ' + (imgW || 1) + ' ' + (imgH || 1), preserveAspectRatio: 'xMidYMid meet',
+              onPointerDown: onDown, onPointerMove: onMove, onPointerUp: onUp,
+            }, h('g', { dangerouslySetInnerHTML: { __html: list.concat(draft ? [draft] : []).map(annotItemSvg).join('') } })),
+            textDraft ? h('input', {
+              className: 'dshn-annot-textinput', autoFocus: true,
+              style: { left: (textDraft.x / imgW * 100) + '%', top: (textDraft.y / imgH * 100) + '%' },
+              value: textDraft.value,
+              onChange: (e) => setTextDraft({ ...textDraft, value: e.target.value }),
+              onKeyDown: (e) => { if (e.key === 'Enter') { e.preventDefault(); commitText(); } else if (e.key === 'Escape') { setTextDraft(null); } },
+            }) : null),
+          h('div', { className: 'dshn-modal-actions' },
+            h('button', { type: 'button', className: 'dshn-btn', disabled: !list.length, onClick: () => setList(list.slice(0, -1)) }, t('annotUndo')),
+            h('button', { type: 'button', className: 'dshn-btn', disabled: !list.length, onClick: () => setList([]) }, t('annotClear')),
+            h('span', { style: { flex: 1 } }),
+            h('button', { type: 'button', className: 'dshn-btn', onClick: onCancel }, t('cancel')),
+            h('button', { type: 'button', className: 'dshn-btn dshn-btn-primary', onClick: doSave }, t('apply')))));
+    }
+
+    class ModalBoundary extends React.Component {
+      constructor(props) { super(props); this.state = { err: null }; }
+      static getDerivedStateFromError(err) { return { err }; }
+      render() {
+        if (this.state.err) {
+          return h('div', { className: 'dshn-modal' },
+            h('div', { className: 'dshn-modal-backdrop', onMouseDown: this.props.onClose }),
+            h('div', { className: 'dshn-modal-card' },
+              h('div', { className: 'dshn-modal-title' }, '标注出错'),
+              h('div', { className: 'dshn-modal-text' }, String((this.state.err && this.state.err.message) || this.state.err)),
+              h('div', { className: 'dshn-modal-actions' },
+                h('button', { type: 'button', className: 'dshn-btn', onClick: this.props.onClose }, '关闭'))));
+        }
+        return this.props.children;
+      }
     }
 
     /** 从会话选中文字新建一条笔记（跨插件：直接写 localStorage，再广播让笔记面板重载） */
@@ -672,6 +837,20 @@ button.dshn-cat-toggle:hover{background:var(--dsw-alias-bg-overlay);color:var(--
 .dshn-modal-actions{display:flex;gap:8px;justify-content:flex-end}
 .dshn-btn-danger{background:#dc2626;border-color:transparent;color:#fff}
 .dshn-btn-danger:hover{background:#b91c1c}
+.dshn-annot{position:relative;display:inline-block;max-width:100%;vertical-align:top;margin:.5em 0}
+.dshn-annot img{display:block;max-width:100%;border-radius:8px}
+.dshn-annot-svg{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+.dshn-annot-card{min-width:480px;max-width:92vw}
+.dshn-annot-tools{display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin-bottom:12px}
+.dshn-annot-colors{display:inline-flex;align-items:center;gap:4px;margin-left:6px}
+.dshn-annot-color{width:20px;height:20px;border-radius:50%;border:2px solid var(--dsw-alias-border-l2);cursor:pointer;padding:0}
+.dshn-annot-color.is-active{outline:2px solid var(--dsw-alias-brand-primary);outline-offset:1px}
+.dshn-annot-stroke{display:inline-flex;align-items:center;gap:6px;margin-left:6px;font-size:12px;color:var(--dsw-alias-label-secondary)}
+.dshn-annot-stroke input{width:90px}
+.dshn-annot-stage{position:relative;display:inline-block;max-width:100%;margin-bottom:12px}
+.dshn-annot-stage img{display:block;max-width:100%;max-height:60vh;border-radius:8px}
+.dshn-annot-draw{position:absolute;inset:0;width:100%;height:100%;cursor:crosshair;touch-action:none;user-select:none;-webkit-user-select:none}
+.dshn-annot-textinput{position:absolute;transform:translate(-50%,-100%);background:rgba(0,0,0,.55);border:1px solid var(--dsw-alias-border-l2);border-radius:6px;padding:4px 8px;font-size:14px;min-width:120px;color:#fff;outline:none}
 .dshn-popover{position:absolute;top:calc(100% + 8px);left:0;z-index:20;background:var(--dsw-alias-bg-overlay);border:1px solid var(--dsw-alias-border-l2);border-radius:12px;padding:12px;box-shadow:0 12px 32px rgba(0,0,0,.18);animation:dshn-pop .12s ease}
 @keyframes dshn-pop{from{opacity:0;transform:translateY(-4px)}to{opacity:1;transform:translateY(0)}}
 .dshn-symbol-grid{display:grid;grid-template-columns:repeat(10,1fr);gap:2px;max-width:440px}
@@ -827,6 +1006,7 @@ button.dshn-cat-toggle:hover{background:var(--dsw-alias-bg-overlay);color:var(--
       const [catDialog, setCatDialog] = useState(null); // null | { mode: 'create', parentId } | { mode: 'rename', id }
       const [catName, setCatName] = useState('');
       const [catDeleteId, setCatDeleteId] = useState(null);
+      const [annot, setAnnot] = useState(null); // null | { imgEl, src, w, h, items }
       const [recentSymbols, setRecentSymbols] = useState(() => readRecentSymbols());
       const [symbolTab, setSymbolTab] = useState(SYMBOL_TABS[0].key);
       const [categoryFilter, setCategoryFilter] = useState('all'); // 'all' | 'none' | categoryId
@@ -1107,13 +1287,39 @@ button.dshn-cat-toggle:hover{background:var(--dsw-alias-bg-overlay);color:var(--
       function onEditorClick(e) {
         const target = e.target;
         const a = target && target.closest ? target.closest('a[data-session-id]') : null;
-        if (!a) return;
-        e.preventDefault();
-        e.stopPropagation();
-        const sid = a.getAttribute('data-session-id');
-        if (sid && uiWorkspaceRef) {
-          try { uiWorkspaceRef.openSession(sid); } catch (_err) { /* 会话已归档或删除 */ }
+        if (a) {
+          e.preventDefault();
+          e.stopPropagation();
+          const sid = a.getAttribute('data-session-id');
+          if (sid && uiWorkspaceRef) {
+            try { uiWorkspaceRef.openSession(sid); } catch (_err) { /* 会话已归档或删除 */ }
+          }
+          return;
         }
+        if (target && target.tagName === 'IMG' && editorRef.current && editorRef.current.contains(target)) {
+          const wrap = target.closest('.dshn-annot');
+          const ann = wrap ? parseAnnot(wrap) : null;
+          setAnnot({
+            imgEl: target,
+            src: target.getAttribute('src') || '',
+            w: target.naturalWidth || 0,
+            h: target.naturalHeight || 0,
+            items: (ann && ann.items) || [],
+          });
+        }
+      }
+
+      function saveAnnot(newItems) {
+        if (!annot) return;
+        const target = annot.imgEl.closest('.dshn-annot') || annot.imgEl;
+        const tmp = document.createElement('div');
+        tmp.innerHTML = annotHtml(annot.src, annot.w, annot.h, newItems);
+        const node = tmp.firstChild;
+        if (node) target.replaceWith(node);
+        setAnnot(null);
+        saveSelection();
+        commitHtml();
+        syncFoldToggles();
       }
 
       function pickImage() {
@@ -1572,12 +1778,14 @@ button.dshn-cat-toggle:hover{background:var(--dsw-alias-bg-overlay);color:var(--
       return h('div', { className: 'dshn-root' },
         h('style', null, CSS),
         popover ? h('div', { className: 'dshn-backdrop', onMouseDown: () => setPopover(null) }) : null,
-        catDialog ? h('div', { className: 'dshn-modal' },
+        catDialog ? createPortal(h('div', { className: 'dshn-modal' },
           h('div', { className: 'dshn-modal-backdrop', onMouseDown: () => setCatDialog(null) }),
-          categoryDialogCard()) : null,
-        catDeleteId ? h('div', { className: 'dshn-modal' },
+          categoryDialogCard()), document.body) : null,
+        catDeleteId ? createPortal(h('div', { className: 'dshn-modal' },
           h('div', { className: 'dshn-modal-backdrop', onMouseDown: () => setCatDeleteId(null) }),
-          deleteCategoryCard()) : null,
+          deleteCategoryCard()), document.body) : null,
+        annot ? createPortal(h(ModalBoundary, { onClose: () => setAnnot(null) },
+          h(AnnotationModal, { t, src: annot.src, imgW: annot.w, imgH: annot.h, items: annot.items, onSave: saveAnnot, onCancel: () => setAnnot(null) })), document.body) : null,
         header(),
         h('div', { className: 'dshn-body' }, listPane(), editorPane()));
     }
