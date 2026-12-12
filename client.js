@@ -18,6 +18,8 @@ window.__ModuleLoader__.load({
     const PANEL_ID = 'notes';
     const NS = 'dshNotes';
     const STORAGE_KEY = 'dsh-notes:v1';
+    const DEV_EMAIL = 'magic_01@139.com';
+    const REPO_URL = 'https://github.com/magic-tab-01/dsh-notes';
     let uiWorkspaceRef = null;
 
     // ---- dictionaries -----------------------------------------------------
@@ -46,6 +48,12 @@ window.__ModuleLoader__.load({
       copy: 'Copy',
       addToNote: 'Add to note',
       sourceFrom: 'From session',
+      contact: 'Contact the developer',
+      contactShort: 'Feedback',
+      contactTitle: 'Contact the developer',
+      contactIntro: 'Want to add a feature, suggest an improvement, or report a problem? Send an email to:',
+      contactRepoIntro: 'You can also open an issue in the GitHub repository:',
+      contactClose: 'Close',
       annotate: 'Annotate', annotRect: 'Box', annotEllipse: 'Circle', annotText: 'Text',
       annotStroke: 'Width', annotUndo: 'Undo', annotClear: 'Clear', annotNoImage: 'Image unavailable', annotOriginal: 'Original',
       fontColor: 'Text color', highlight: 'Highlight', fontSize: 'Font size',
@@ -85,6 +93,12 @@ window.__ModuleLoader__.load({
       copy: '复制',
       addToNote: '添加到笔记',
       sourceFrom: '来自会话',
+      contact: '联系开发者',
+      contactShort: '反馈',
+      contactTitle: '联系开发者',
+      contactIntro: '想新增功能、提改进建议或者反馈问题，发邮件到：',
+      contactRepoIntro: '也可以到 GitHub 仓库提 Issue：',
+      contactClose: '关闭',
       annotate: '标注', annotRect: '矩形框', annotEllipse: '圆圈', annotText: '文字',
       annotStroke: '粗细', annotUndo: '撤销', annotClear: '清除', annotNoImage: '图片不可用', annotOriginal: '原始',
       fontColor: '字体颜色', highlight: '高亮', fontSize: '字号',
@@ -158,20 +172,27 @@ window.__ModuleLoader__.load({
         html: '<p>这是一篇欢迎笔记，也是一份<strong>使用说明</strong>，可以直接删除。</p>'
           + '<h2>编辑</h2>'
           + '<ul><li>工具栏：<strong>加粗</strong>、<em>斜体</em>、<u>下划线</u>、<s>删除线</s>、标题（H1–H3）、引用、列表</li>'
-          + '<li>「Aa」字号（12–72px）；「A」字体颜色 / 高亮</li>'
-          + '<li>段落开头按 Tab 输入 4 格空格</li></ul>'
+          + '<li>「Aa」字号 12–72px；「A」字体颜色（24 色）/ 高亮（10 色）</li>'
+          + '<li>按 Tab 插入 4 格空格；空列表项按 Enter 退出列表</li>'
+          + '<li>粘贴只保留纯文本（图片除外）；标题前的小箭头可折叠该标题下的内容</li></ul>'
+          + '<h2>图片</h2>'
+          + '<ul><li>点工具栏图片按钮上传，或直接粘贴图片（宽度超过 1280px 自动压缩）</li>'
+          + '<li>点击笔记里的图片：可选 25% / 50% / 75% / 100% / 原始宽度，或「标注」</li>'
+          + '<li>标注支持矩形框、圆圈、文字，7 种颜色、1–8px 线宽，可撤销 / 清空；再次点「标注」可继续修改</li></ul>'
           + '<h2>插入</h2>'
-          + '<ul><li>图片：点工具栏图片按钮上传，或直接粘贴图片（自动压缩）</li>'
-          + '<li>链接：点链接按钮输入网址</li>'
-          + '<li>符号：点「Ω」打开符号面板（含最近使用）</li></ul>'
+          + '<ul><li>链接：点链接按钮输入网址（可省略 https://）</li>'
+          + '<li>符号：点「Ω」打开符号面板（7 组分类 + 最近使用）</li></ul>'
           + '<h2>组织</h2>'
-          + '<ul><li>左侧栏可新建多级分类，分类可折叠</li>'
-          + '<li>标题前的小箭头可折叠该标题下的内容</li>'
-          + '<li>粘贴默认只保留纯文本</li></ul>'
+          + '<ul><li>左侧栏可新建分类 / 子分类（两级），分类可折叠、重命名、删除</li>'
+          + '<li>笔记列表可切换、删除；顶部下拉框可把当前笔记移到分类</li></ul>'
+          + '<h2>从会话摘录</h2>'
+          + '<ul><li>在会话里选中文字后右键，选「添加到笔记」；会新建一条带「🔗 会话标题」链接的笔记，点链接可跳回原会话</li></ul>'
           + '<h2>背景与导出</h2>'
           + '<ul><li>「背景」按钮可换 29 种页面背景或自定义颜色</li>'
           + '<li>「导出」按钮可导出 Markdown / HTML / JSON</li></ul>'
-          + '<p>内容会自动保存到浏览器。</p>',
+          + '<h2>联系开发者</h2>'
+          + '<ul><li>想新增功能、提建议或反馈问题：点顶栏「新建笔记」左边的「反馈」按钮，里面写明了联系作者用的邮箱和 GitHub 仓库地址</li></ul>'
+          + '<p>内容编辑后会自动保存到浏览器，顶栏显示保存时间。</p>',
         categoryId: null,
         createdAt: now,
         updatedAt: now,
@@ -750,7 +771,7 @@ window.__ModuleLoader__.load({
     // ---- styles -----------------------------------------------------------
 
     const CSS = `
-.dshn-root{--dshn-accent:var(--dsw-alias-brand-primary-new-colorprimary-new-color);display:flex;flex-direction:column;height:100%;min-height:0;color:var(--dsw-alias-label-primary);background:var(--dsw-alias-bg-base);font-family:inherit;font-size:14px}
+.dshn-root{--dshn-accent:var(--dsw-alias-brand-primary-new-colorprimary-new-color,var(--dsw-alias-brand-primary));display:flex;flex-direction:column;height:100%;min-height:0;color:var(--dsw-alias-label-primary);background:var(--dsw-alias-bg-base);font-family:inherit;font-size:14px}
 .dshn-root *{box-sizing:border-box}
 .dshn-root ::-webkit-scrollbar{width:10px;height:10px}
 .dshn-root ::-webkit-scrollbar-thumb{background:var(--dsw-alias-border-l2);border-radius:6px;border:2px solid transparent;background-clip:content-box}
@@ -884,6 +905,16 @@ button.dshn-cat-toggle:hover{background:var(--dsw-alias-bg-overlay);color:var(--
 .dshn-color:hover{transform:scale(1.15);box-shadow:0 1px 6px rgba(0,0,0,.25)}
 .dshn-empty{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;height:100%;padding:32px;color:var(--dsw-alias-label-secondary);text-align:center}
 .dshn-empty svg{opacity:.4}
+.dshn-contact-btn{color:var(--dsw-alias-label-secondary)}
+.dshn-contact-btn:hover{color:var(--dshn-accent);border-color:var(--dsw-alias-border-l2)}
+.dshn-modal{--dshn-accent:var(--dsw-alias-brand-primary-new-colorprimary-new-color,var(--dsw-alias-brand-primary))}
+.dshn-contact-card{width:min(460px,92vw);max-width:92vw;max-height:calc(100vh - 40px);overflow-y:auto}
+.dshn-contact-head{display:flex;align-items:center;gap:10px;margin-bottom:12px}
+.dshn-contact-icon{display:inline-flex;align-items:center;justify-content:center;width:34px;height:34px;border-radius:9px;background:var(--dshn-accent);color:#fff;flex:none;box-shadow:0 2px 6px rgba(0,0,0,.15)}
+.dshn-contact-title{margin:0;line-height:1.3}
+.dshn-contact-text{margin:0 0 6px;font-size:13px;line-height:1.65;color:var(--dsw-alias-label-secondary)}
+.dshn-contact-value{margin:0 0 14px;font-size:13px;line-height:1.6;font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;color:var(--dsw-alias-label-primary);word-break:break-all;user-select:text}
+.dshn-contact-footer{display:flex;justify-content:flex-end;margin-top:4px;padding-top:12px;border-top:1px solid var(--dsw-alias-border-l1)}
 @media (max-width:720px){
   .dshn-body{flex-direction:column}
   .dshn-list{width:100%;max-height:40%;border-right:none;border-bottom:1px solid var(--dsw-alias-border-l1)}
@@ -955,6 +986,14 @@ button.dshn-cat-toggle:hover{background:var(--dsw-alias-bg-overlay);color:var(--
         h('path', { d: 'M12 5v14' }), h('path', { d: 'M5 12h14' }));
     }
 
+    /** 气泡 + 加号：联系开发者 / 提需求 */
+    function contactGlyph(size) {
+      return h('svg', { width: size, height: size, viewBox: '0 0 24 24', 'aria-hidden': true, fill: 'none', stroke: 'currentColor', strokeWidth: 2, strokeLinecap: 'round', strokeLinejoin: 'round' },
+        h('path', { d: 'M20.5 11.7a8 8 0 0 1-8.6 8 9.6 9.6 0 0 1-3.4-.7L3.5 20.5l1.5-4.9A8 8 0 1 1 20.5 11.7z' }),
+        h('path', { d: 'M12 8.6v4.2' }),
+        h('path', { d: 'M9.9 10.7h4.2' }));
+    }
+
     const ICON_UNDO = toolbarIcon(h('path', { d: 'M3 7v6h6' }), h('path', { d: 'M21 17a9 9 0 0 0-9-9 9 9 0 0 0-6 2.3L3 13' }));
     const ICON_REDO = toolbarIcon(h('path', { d: 'M21 7v6h-6' }), h('path', { d: 'M3 17a9 9 0 0 1 9-9 9 9 0 0 1 6 2.3L21 13' }));
     const ICON_BOLD = toolbarIcon(h('path', { d: 'M6 4h8a4 4 0 0 1 0 8H6z' }), h('path', { d: 'M6 12h9a4 4 0 0 1 0 8H6z' }));
@@ -1016,6 +1055,7 @@ button.dshn-cat-toggle:hover{background:var(--dsw-alias-bg-overlay);color:var(--
       const [collapsedCategoryIds, setCollapsedCategoryIds] = useState(() => readCollapsedCats());
       const [saveState, setSaveState] = useState('saved');
       const [savedAt, setSavedAt] = useState('');
+      const [contactOpen, setContactOpen] = useState(false);
 
       const editorRef = useRef(null);
       const savedRange = useRef(null);
@@ -1085,6 +1125,13 @@ button.dshn-cat-toggle:hover{background:var(--dsw-alias-bg-overlay);color:var(--
         window.addEventListener('keydown', onKey);
         return () => window.removeEventListener('keydown', onKey);
       }, [popover]);
+
+      useEffect(() => {
+        if (!contactOpen) return;
+        const onKey = (e) => { if (e.key === 'Escape') setContactOpen(false); };
+        window.addEventListener('keydown', onKey);
+        return () => window.removeEventListener('keydown', onKey);
+      }, [contactOpen]);
 
       function saveSelection() {
         const sel = window.getSelection();
@@ -1634,6 +1681,20 @@ button.dshn-cat-toggle:hover{background:var(--dsw-alias-bg-overlay);color:var(--
             }, it.label))));
       }
 
+      /** 纯文本说明：联系方式只展示，不做跳转、复制或发送。 */
+      function contactDialogCard() {
+        return h('div', { className: 'dshn-modal-card dshn-contact-card', role: 'dialog', 'aria-modal': 'true', 'aria-label': t('contactTitle') },
+          h('div', { className: 'dshn-contact-head' },
+            h('span', { className: 'dshn-contact-icon' }, contactGlyph(18)),
+            h('div', { className: 'dshn-modal-title dshn-contact-title' }, t('contactTitle'))),
+          h('p', { className: 'dshn-contact-text' }, t('contactIntro')),
+          h('p', { className: 'dshn-contact-value' }, DEV_EMAIL),
+          h('p', { className: 'dshn-contact-text' }, t('contactRepoIntro')),
+          h('p', { className: 'dshn-contact-value' }, REPO_URL.replace(/^https:\/\//, '')),
+          h('div', { className: 'dshn-contact-footer' },
+            h('button', { type: 'button', className: 'dshn-btn', onClick: () => setContactOpen(false) }, t('contactClose'))));
+      }
+
       function toolbar() {
         return h('div', { className: 'dshn-toolbar' },
           ToolButton({ title: t('undo'), onAction: () => runCommand('undo'), children: ICON_UNDO }),
@@ -1684,6 +1745,13 @@ button.dshn-cat-toggle:hover{background:var(--dsw-alias-bg-overlay);color:var(--
             h('div', { className: 'dshn-header-title' }, t('panel')),
             h('div', { className: 'dshn-header-sub' }, t('headerSub'))),
           h('div', { className: 'dshn-header-spacer' }),
+          h('button', {
+            type: 'button',
+            className: 'dshn-btn dshn-contact-btn',
+            title: t('contact'),
+            'aria-label': t('contact'),
+            onClick: () => setContactOpen(true),
+          }, contactGlyph(15), t('contactShort')),
           h('button', { type: 'button', className: 'dshn-btn dshn-btn-primary', onClick: createNote }, plusGlyph(14), t('newNote')));
       }
 
@@ -1813,6 +1881,9 @@ button.dshn-cat-toggle:hover{background:var(--dsw-alias-bg-overlay);color:var(--
         catDeleteId ? createPortal(h('div', { className: 'dshn-modal' },
           h('div', { className: 'dshn-modal-backdrop', onMouseDown: () => setCatDeleteId(null) }),
           deleteCategoryCard()), document.body) : null,
+        contactOpen ? createPortal(h('div', { className: 'dshn-modal' },
+          h('div', { className: 'dshn-modal-backdrop', onMouseDown: () => setContactOpen(false) }),
+          contactDialogCard()), document.body) : null,
         annot ? createPortal(h(ModalBoundary, { onClose: () => setAnnot(null) },
           h(AnnotationModal, { t, src: annot.src, imgW: annot.w, imgH: annot.h, items: annot.items, onSave: saveAnnot, onCancel: () => setAnnot(null) })), document.body) : null,
         imgMenu ? createPortal(h('div', { className: 'dshn-imgmenu-backdrop', onMouseDown: () => setImgMenu(null) },

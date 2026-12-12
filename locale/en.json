@@ -1,6 +1,6 @@
 {
   "meta": {
     "title": "Notes",
-    "description": "Rich-text notes with images, links, symbol insertion, and page background settings."
+    "description": "Rich-text notes: image upload and annotation, links, symbol picker, two-level categories, page backgrounds, capture from sessions, and Markdown / HTML / JSON export."
   }
 }
