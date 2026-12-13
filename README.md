@@ -16,6 +16,16 @@ dsh plugin --profile <profile> add @magic_01/dsh-notes
 
 `<profile>` 换成你的 profile 名（桌面版通常是 `desktop`，网页版通常是 `web`）。也可以在插件页 **添加插件** 里搜索包名安装。需要 DSH >= 0.2.0 的 web 客户端。
 
+### 在「发现」里找到它
+
+DSH 不内置插件市场。启用可选的 **自定义插件索引** 组合包后，在 插件 → 发现 → 添加索引源 里填：
+
+```
+https://cdn.jsdelivr.net/gh/magic-tab-01/dsh-notes@main/market/index.json
+```
+
+这份索引由 [`market/index.json`](market/index.json) 提供，格式是 plugin-market index format 1，发版后运行 `node scripts/build-market-index.mjs` 重新生成。
+
 ## 一分钟上手
 
 1. 左侧栏点 **笔记**，点 **新建笔记** 开始写

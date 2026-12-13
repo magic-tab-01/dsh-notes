@@ -1,0 +1,196 @@
+{
+  "format": 1,
+  "title": {
+    "en": "magic_01 plugins",
+    "zh": "magic_01 插件"
+  },
+  "description": {
+    "en": "DeepSeek Harness plugins by magic_01.",
+    "zh": "magic_01 的 DeepSeek Harness 插件。"
+  },
+  "metadata": {
+    "categories": {
+      "ui": {
+        "title": {
+          "en": "Interface",
+          "zh": "界面"
+        }
+      }
+    },
+    "labels": {
+      "notes": {
+        "title": {
+          "en": "Notes",
+          "zh": "笔记"
+        }
+      },
+      "editor": {
+        "title": {
+          "en": "Editor",
+          "zh": "编辑器"
+        }
+      },
+      "export": {
+        "title": {
+          "en": "Export",
+          "zh": "导出"
+        }
+      }
+    }
+  },
+  "plugins": [
+    {
+      "name": "@magic_01/dsh-notes",
+      "title": {
+        "en": "Notes",
+        "zh": "笔记"
+      },
+      "description": {
+        "en": "Rich-text notes with image annotation, link/symbol insertion, two-level categories, page backgrounds, session capture and export.",
+        "zh": "富文本笔记：图片上传与标注、链接、符号面板、两级分类、页面背景、从会话摘录与 Markdown / HTML / JSON 导出。"
+      },
+      "icon": "https://cdn.jsdelivr.net/npm/@magic_01/dsh-notes@1.1.2/icon.svg",
+      "author": "magic_01",
+      "homepage": "https://github.com/magic-tab-01/dsh-notes",
+      "repository": {
+        "url": "https://github.com/magic-tab-01/dsh-notes"
+      },
+      "metadata": {
+        "category": "ui",
+        "keywords": [
+          "deepseek-harness",
+          "dsh",
+          "notes",
+          "rich-text"
+        ],
+        "labels": [
+          "notes",
+          "editor",
+          "export"
+        ]
+      },
+      "versions": [
+        {
+          "version": "1.0.0",
+          "publishTimestamp": 1794381038,
+          "source": {
+            "type": "npm"
+          },
+          "engines": {
+            "dsh": ">=0.2.0"
+          }
+        },
+        {
+          "version": "1.0.1",
+          "publishTimestamp": 1794414090,
+          "source": {
+            "type": "npm"
+          },
+          "engines": {
+            "dsh": ">=0.2.0"
+          }
+        },
+        {
+          "version": "1.0.2",
+          "publishTimestamp": 1794563644,
+          "source": {
+            "type": "npm"
+          },
+          "engines": {
+            "dsh": ">=0.2.0"
+          }
+        },
+        {
+          "version": "1.0.3",
+          "publishTimestamp": 1794574778,
+          "source": {
+            "type": "npm"
+          },
+          "engines": {
+            "dsh": ">=0.2.0"
+          }
+        },
+        {
+          "version": "1.0.4",
+          "publishTimestamp": 1794578011,
+          "source": {
+            "type": "npm"
+          },
+          "engines": {
+            "dsh": ">=0.2.0"
+          }
+        },
+        {
+          "version": "1.0.5",
+          "publishTimestamp": 1795361533,
+          "source": {
+            "type": "npm"
+          },
+          "engines": {
+            "dsh": ">=0.2.0"
+          }
+        },
+        {
+          "version": "1.0.6",
+          "publishTimestamp": 1795674408,
+          "source": {
+            "type": "npm"
+          },
+          "engines": {
+            "dsh": ">=0.2.0"
+          }
+        },
+        {
+          "version": "1.0.7",
+          "publishTimestamp": 1795778631,
+          "source": {
+            "type": "npm"
+          },
+          "engines": {
+            "dsh": ">=0.2.0"
+          }
+        },
+        {
+          "version": "1.0.8",
+          "publishTimestamp": 1795795056,
+          "source": {
+            "type": "npm"
+          },
+          "engines": {
+            "dsh": ">=0.2.0"
+          }
+        },
+        {
+          "version": "1.0.9",
+          "publishTimestamp": 1796228976,
+          "source": {
+            "type": "npm"
+          },
+          "engines": {
+            "dsh": ">=0.2.0"
+          }
+        },
+        {
+          "version": "1.1.1",
+          "publishTimestamp": 1797088908,
+          "source": {
+            "type": "npm"
+          },
+          "engines": {
+            "dsh": ">=0.2.0"
+          }
+        },
+        {
+          "version": "1.1.2",
+          "publishTimestamp": 1797171087,
+          "source": {
+            "type": "npm"
+          },
+          "engines": {
+            "dsh": ">=0.2.0"
+          }
+        }
+      ]
+    }
+  ]
+}
