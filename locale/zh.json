@@ -1,6 +1,7 @@
 {
   "meta": {
     "title": "笔记",
-    "description": "富文本笔记：图片上传与标注、链接、符号面板、两级分类、页面背景、从会话摘录与 Markdown / HTML / JSON 导出。"
+    "description": "富文本笔记：图片上传与标注、链接、符号面板、两级分类、页面背景、从会话摘录与 Markdown / HTML / JSON 导出。",
+    "detail": "docs/DETAIL.zh.md"
   }
 }

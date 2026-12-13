@@ -1,6 +1,7 @@
 {
   "meta": {
     "title": "Notes",
-    "description": "Rich-text notes: image upload and annotation, links, symbol picker, two-level categories, page backgrounds, capture from sessions, and Markdown / HTML / JSON export."
+    "description": "Rich-text notes: image upload and annotation, links, symbol picker, two-level categories, page backgrounds, capture from sessions, and Markdown / HTML / JSON export.",
+    "detail": "docs/DETAIL.md"
   }
 }
