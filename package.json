@@ -1,6 +1,6 @@
 {
   "name": "@magic_01/dsh-notes",
-  "version": "1.1.2",
+  "version": "1.1.5",
   "description": "Rich-text notes with image annotation, link/symbol insertion, two-level categories, page backgrounds, session capture and export.",
   "license": "MIT",
   "author": "magic_01",

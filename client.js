@@ -48,6 +48,9 @@ window.__ModuleLoader__.load({
       copy: 'Copy',
       addToNote: 'Add to note',
       sourceFrom: 'From session',
+      moveToCategory: 'Move to category',
+      hideList: 'Hide list',
+      showList: 'Show list',
       contact: 'Contact the developer',
       contactShort: 'Feedback',
       contactTitle: 'Contact the developer',
@@ -93,6 +96,9 @@ window.__ModuleLoader__.load({
       copy: '复制',
       addToNote: '添加到笔记',
       sourceFrom: '来自会话',
+      moveToCategory: '移动到分类',
+      hideList: '隐藏列表',
+      showList: '显示列表',
       contact: '联系开发者',
       contactShort: '反馈',
       contactTitle: '联系开发者',
@@ -173,7 +179,7 @@ window.__ModuleLoader__.load({
           + '<h2>编辑</h2>'
           + '<ul><li>工具栏：<strong>加粗</strong>、<em>斜体</em>、<u>下划线</u>、<s>删除线</s>、标题（H1–H3）、引用、列表</li>'
           + '<li>「Aa」字号 12–72px；「A」字体颜色（24 色）/ 高亮（10 色）</li>'
-          + '<li>按 Tab 插入 4 格空格；空列表项按 Enter 退出列表</li>'
+          + '<li>按 Tab 插入 4 格空格；空列表项按 Enter 退出列表；在列表项最开头按退格会去掉列表标记，留在当前行</li>'
           + '<li>粘贴只保留纯文本（图片除外）；标题前的小箭头可折叠该标题下的内容</li></ul>'
           + '<h2>图片</h2>'
           + '<ul><li>点工具栏图片按钮上传，或直接粘贴图片（宽度超过 1280px 自动压缩）</li>'
@@ -184,7 +190,7 @@ window.__ModuleLoader__.load({
           + '<li>符号：点「Ω」打开符号面板（7 组分类 + 最近使用）</li></ul>'
           + '<h2>组织</h2>'
           + '<ul><li>左侧栏可新建分类 / 子分类（两级），分类可折叠、重命名、删除</li>'
-          + '<li>笔记列表可切换、删除；顶部下拉框可把当前笔记移到分类</li></ul>'
+          + '<li>笔记列表可切换、删除；顶部下拉框或右键菜单可把笔记移到分类；顶栏最左边的图标可隐藏 / 显示左侧列表</li></ul>'
           + '<h2>从会话摘录</h2>'
           + '<ul><li>在会话里选中文字后右键，选「添加到笔记」；会新建一条带「🔗 会话标题」链接的笔记，点链接可跳回原会话</li></ul>'
           + '<h2>背景与导出</h2>'
@@ -726,6 +732,16 @@ window.__ModuleLoader__.load({
       try { localStorage.setItem(COLLAPSED_CATS_KEY, JSON.stringify(list)); } catch { /* 配额满：静默降级 */ }
     }
 
+    const LIST_HIDDEN_KEY = 'dsh-notes:list-hidden';
+
+    function readListHidden() {
+      try { return localStorage.getItem(LIST_HIDDEN_KEY) === '1'; } catch { return false; }
+    }
+
+    function writeListHidden(hidden) {
+      try { localStorage.setItem(LIST_HIDDEN_KEY, hidden ? '1' : '0'); } catch { /* 静默降级 */ }
+    }
+
     const FONT_COLORS = [
       { label: '黑', hex: '#1f2937' },
       { label: '灰', hex: '#6b7280' },
@@ -781,12 +797,16 @@ window.__ModuleLoader__.load({
 .dshn-header-title{display:flex;align-items:center;gap:10px;font-size:16px;font-weight:600;margin:0;letter-spacing:.01em;line-height:1.2}
 .dshn-header-sub{font-size:12px;color:var(--dsw-alias-label-secondary);margin-top:1px;font-weight:400}
 .dshn-header-spacer{flex:1}
+.dshn-list-toggle{display:inline-flex;align-items:center;justify-content:center;width:30px;height:30px;padding:0;border:none;background:transparent;border-radius:7px;color:var(--dsw-alias-label-secondary);cursor:pointer;flex:none;transition:background .12s ease,color .12s ease}
+.dshn-list-toggle:hover{background:var(--dsw-alias-bg-layer-2);color:var(--dsw-alias-label-primary)}
+.dshn-list-toggle:focus-visible{outline:2px solid var(--dsw-alias-brand-primary);outline-offset:2px}
 .dshn-btn{display:inline-flex;align-items:center;gap:6px;height:32px;padding:0 14px;border:1px solid var(--dsw-alias-border-l1);border-radius:8px;background:var(--dsw-alias-bg-layer-1);color:var(--dsw-alias-label-primary);font-size:13px;font-weight:500;cursor:pointer;transition:background .15s ease,border-color .15s ease,box-shadow .15s ease,transform .15s ease}
 .dshn-btn:hover{background:var(--dsw-alias-bg-layer-2);border-color:var(--dsw-alias-border-l2)}
 .dshn-btn:focus-visible{outline:2px solid var(--dsw-alias-brand-primary);outline-offset:2px}
 .dshn-btn-primary{background:var(--dsw-alias-button-primary-fill);border-color:transparent;color:var(--dsw-alias-label-primary-inverted);box-shadow:0 1px 3px rgba(0,0,0,.18)}
 .dshn-btn-primary:hover{background:var(--dsw-alias-button-primary-hover);color:var(--dsw-alias-label-primary-inverted);transform:translateY(-1px)}
 .dshn-body{display:flex;flex:1;min-height:0}
+.dshn-body.is-list-hidden .dshn-list{display:none}
 .dshn-list{width:284px;flex:none;border-right:1px solid var(--dsw-alias-border-l1);overflow-y:auto;padding:12px;background:var(--dsw-alias-bg-layer-1)}
 .dshn-list-empty{padding:16px;color:var(--dsw-alias-label-secondary);font-size:13px;line-height:1.6}
 .dshn-cats-header{display:flex;align-items:center;justify-content:space-between;padding:0 8px 6px;font-size:11px;font-weight:600;color:var(--dsw-alias-label-secondary);text-transform:uppercase;letter-spacing:.04em}
@@ -915,6 +935,14 @@ button.dshn-cat-toggle:hover{background:var(--dsw-alias-bg-overlay);color:var(--
 .dshn-contact-text{margin:0 0 6px;font-size:13px;line-height:1.65;color:var(--dsw-alias-label-secondary)}
 .dshn-contact-value{margin:0 0 14px;font-size:13px;line-height:1.6;font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;color:var(--dsw-alias-label-primary);word-break:break-all;user-select:text}
 .dshn-contact-footer{display:flex;justify-content:flex-end;margin-top:4px;padding-top:12px;border-top:1px solid var(--dsw-alias-border-l1)}
+.dshn-ctxmenu-backdrop{position:fixed;inset:0;z-index:140}
+.dshn-ctxmenu{position:fixed;z-index:141;min-width:180px;max-width:240px;max-height:60vh;overflow-y:auto;padding:6px;background:var(--dsw-alias-bg-overlay);border:1px solid var(--dsw-alias-border-l2);border-radius:10px;box-shadow:0 12px 32px rgba(0,0,0,.18);--dshn-accent:var(--dsw-alias-brand-primary-new-colorprimary-new-color,var(--dsw-alias-brand-primary))}
+.dshn-ctxmenu-title{padding:6px 10px 4px;font-size:11px;font-weight:600;color:var(--dsw-alias-label-secondary);letter-spacing:.02em}
+.dshn-ctxmenu-item{display:flex;align-items:center;gap:6px;width:100%;padding:6px 10px;border:none;background:transparent;border-radius:7px;color:var(--dsw-alias-label-primary);font-family:inherit;font-size:13px;text-align:left;cursor:pointer}
+.dshn-ctxmenu-item:hover{background:var(--dsw-alias-bg-layer-2)}
+.dshn-ctxmenu-item.is-active{color:var(--dshn-accent);font-weight:600}
+.dshn-ctxmenu-check{flex:none;width:14px;text-align:center}
+.dshn-ctxmenu-sep{height:1px;background:var(--dsw-alias-border-l1);margin:4px 6px}
 @media (max-width:720px){
   .dshn-body{flex-direction:column}
   .dshn-list{width:100%;max-height:40%;border-right:none;border-bottom:1px solid var(--dsw-alias-border-l1)}
@@ -986,6 +1014,16 @@ button.dshn-cat-toggle:hover{background:var(--dsw-alias-bg-overlay);color:var(--
         h('path', { d: 'M12 5v14' }), h('path', { d: 'M5 12h14' }));
     }
 
+    /** 侧栏图标：左边一列 + 列表点 */
+    function listGlyph(size) {
+      return h('svg', { width: size, height: size, viewBox: '0 0 24 24', 'aria-hidden': true, fill: 'none', stroke: 'currentColor', strokeWidth: 2, strokeLinecap: 'round', strokeLinejoin: 'round' },
+        h('rect', { x: 3, y: 4, width: 18, height: 16, rx: 2 }),
+        h('path', { d: 'M9 4v16' }),
+        h('path', { d: 'M5.2 8h.6' }),
+        h('path', { d: 'M5.2 12h.6' }),
+        h('path', { d: 'M5.2 16h.6' }));
+    }
+
     /** 气泡 + 加号：联系开发者 / 提需求 */
     function contactGlyph(size) {
       return h('svg', { width: size, height: size, viewBox: '0 0 24 24', 'aria-hidden': true, fill: 'none', stroke: 'currentColor', strokeWidth: 2, strokeLinecap: 'round', strokeLinejoin: 'round' },
@@ -1032,6 +1070,69 @@ button.dshn-cat-toggle:hover{background:var(--dsw-alias-bg-overlay);color:var(--
       return h('span', { className: 'dshn-sep', 'aria-hidden': true });
     }
 
+    /** 光标是否在列表项内容的最开头（列表符号之后、任何文字之前） */
+    function isCaretAtListStart(li) {
+      const sel = window.getSelection();
+      if (!sel || !sel.isCollapsed || sel.rangeCount === 0 || !li) return false;
+      const range = sel.getRangeAt(0);
+      if (!li.contains(range.startContainer)) return false;
+      const before = range.cloneRange();
+      before.selectNodeContents(li);
+      before.setEnd(range.startContainer, range.startOffset);
+      return before.toString().replace(/\u00A0/g, '').trim() === '';
+    }
+
+    /**
+     * 把列表项变成普通段落：文字留在当前行，光标停在段落开头（不并到上一行末尾）。
+     * 后面的列表项另起一个列表，有序列表接上原编号。
+     */
+    function removeListMarker(li) {
+      const list = li.parentElement;
+      if (!list || (list.tagName !== 'UL' && list.tagName !== 'OL')) return;
+      const doc = document;
+      const p = doc.createElement('p');
+      while (li.firstChild) p.appendChild(li.firstChild);
+      // 空项也要留一行，否则光标没处落
+      if (!p.firstChild) p.appendChild(doc.createElement('br'));
+
+      const items = Array.from(list.children).filter((el) => el.tagName === 'LI');
+      const index = items.indexOf(li);
+      const following = items.slice(index + 1);
+      const base = Number(list.getAttribute('start') || 1);
+
+      li.remove();
+
+      let rest = null;
+      if (following.length) {
+        rest = doc.createElement(list.tagName.toLowerCase());
+        if (list.className) rest.className = list.className;
+        if (list.tagName === 'OL') {
+          const type = list.getAttribute('type');
+          if (type) rest.setAttribute('type', type);
+          rest.setAttribute('start', String(base + index + 1));
+        }
+        for (const node of following) rest.appendChild(node);
+      }
+
+      if (!list.children.length) {
+        list.parentNode.insertBefore(p, list);
+        if (rest) list.parentNode.insertBefore(rest, list);
+        list.remove();
+      } else if (rest) {
+        list.after(p);
+        p.after(rest);
+      } else {
+        list.after(p);
+      }
+
+      const sel = window.getSelection();
+      const range = doc.createRange();
+      range.setStart(p, 0);
+      range.collapse(true);
+      sel.removeAllRanges();
+      sel.addRange(range);
+    }
+
     // ---- the panel --------------------------------------------------------
 
     function NotesApp({ t }) {
@@ -1049,10 +1150,12 @@ button.dshn-cat-toggle:hover{background:var(--dsw-alias-bg-overlay);color:var(--
       const [catDeleteId, setCatDeleteId] = useState(null);
       const [annot, setAnnot] = useState(null); // null | { imgEl, src, w, h, items }
       const [imgMenu, setImgMenu] = useState(null); // null | { imgEl, x, y }
+      const [noteMenu, setNoteMenu] = useState(null); // null | { noteId, x, y }
       const [recentSymbols, setRecentSymbols] = useState(() => readRecentSymbols());
       const [symbolTab, setSymbolTab] = useState(SYMBOL_TABS[0].key);
       const [categoryFilter, setCategoryFilter] = useState('all'); // 'all' | 'none' | categoryId
       const [collapsedCategoryIds, setCollapsedCategoryIds] = useState(() => readCollapsedCats());
+      const [listHidden, setListHidden] = useState(() => readListHidden());
       const [saveState, setSaveState] = useState('saved');
       const [savedAt, setSavedAt] = useState('');
       const [contactOpen, setContactOpen] = useState(false);
@@ -1125,6 +1228,13 @@ button.dshn-cat-toggle:hover{background:var(--dsw-alias-bg-overlay);color:var(--
         window.addEventListener('keydown', onKey);
         return () => window.removeEventListener('keydown', onKey);
       }, [popover]);
+
+      useEffect(() => {
+        if (!noteMenu) return;
+        const onKey = (e) => { if (e.key === 'Escape') setNoteMenu(null); };
+        window.addEventListener('keydown', onKey);
+        return () => window.removeEventListener('keydown', onKey);
+      }, [noteMenu]);
 
       useEffect(() => {
         if (!contactOpen) return;
@@ -1328,6 +1438,18 @@ button.dshn-cat-toggle:hover{background:var(--dsw-alias-bg-overlay);color:var(--
             e.preventDefault();
             e.stopPropagation();
             exitList(li);
+            saveSelection();
+            commitHtml();
+          }
+          return;
+        }
+        if (e.key === 'Backspace') {
+          const li = getCurrentListElement();
+          if (li && editorRef.current.contains(li) && isCaretAtListStart(li)) {
+            // 默认行为会把这一项并到上一行末尾；这里改成去掉列表标记、留在当前行
+            e.preventDefault();
+            e.stopPropagation();
+            removeListMarker(li);
             saveSelection();
             commitHtml();
           }
@@ -1738,8 +1860,24 @@ button.dshn-cat-toggle:hover{background:var(--dsw-alias-bg-overlay);color:var(--
           popover === 'link' ? linkPopover() : null);
       }
 
+      function toggleList() {
+        setListHidden((prev) => {
+          const next = !prev;
+          writeListHidden(next);
+          return next;
+        });
+      }
+
       function header() {
         return h('div', { className: 'dshn-header' },
+          h('button', {
+            type: 'button',
+            className: 'dshn-list-toggle',
+            title: listHidden ? t('showList') : t('hideList'),
+            'aria-label': listHidden ? t('showList') : t('hideList'),
+            'aria-pressed': listHidden,
+            onClick: toggleList,
+          }, listGlyph(16)),
           h('div', { className: 'dshn-header-mark' }, noteGlyph(18)),
           h('div', null,
             h('div', { className: 'dshn-header-title' }, t('panel')),
@@ -1799,6 +1937,41 @@ button.dshn-cat-toggle:hover{background:var(--dsw-alias-bg-overlay);color:var(--
           renderCategoryNodes(buildCategoryTree(categories), 0));
       }
 
+      /** 笔记右键菜单：选一个分类，把这条笔记挪过去 */
+      function noteMenuCard() {
+        if (!noteMenu) return null;
+        const note = notes.find((n) => n.id === noteMenu.noteId);
+        if (!note) return null;
+        const current = note.categoryId || '';
+        const options = flattenCategories(categories);
+        const rows = options.length + 3;
+        const maxY = Math.max(8, window.innerHeight - rows * 30 - 16);
+        const x = Math.max(8, Math.min(noteMenu.x, window.innerWidth - 228));
+        const y = Math.max(8, Math.min(noteMenu.y, maxY));
+        const pick = (categoryId) => { moveNote(note.id, categoryId); setNoteMenu(null); };
+        return h('div', {
+          className: 'dshn-ctxmenu',
+          style: { left: x + 'px', top: y + 'px' },
+          role: 'menu',
+          'aria-label': t('moveToCategory'),
+          onMouseDown: (e) => e.stopPropagation(),
+          onContextMenu: (e) => e.preventDefault(),
+        },
+        h('div', { className: 'dshn-ctxmenu-title' }, t('moveToCategory')),
+        h('button', {
+          type: 'button', role: 'menuitemradio', 'aria-checked': current === '',
+          className: 'dshn-ctxmenu-item' + (current === '' ? ' is-active' : ''),
+          onClick: () => pick(null),
+        }, h('span', { className: 'dshn-ctxmenu-check' }, current === '' ? '✓' : ''), h('span', null, t('uncategorized'))),
+        options.length ? h('div', { className: 'dshn-ctxmenu-sep' }) : null,
+        options.map((c) => h('button', {
+          key: c.id, type: 'button', role: 'menuitemradio', 'aria-checked': current === c.id,
+          className: 'dshn-ctxmenu-item' + (current === c.id ? ' is-active' : ''),
+          style: { paddingLeft: (10 + c.depth * 16) + 'px' },
+          onClick: () => pick(c.id),
+        }, h('span', { className: 'dshn-ctxmenu-check' }, current === c.id ? '✓' : ''), h('span', null, c.name))));
+      }
+
       function listPane() {
         return h('div', { className: 'dshn-list' },
           categoryPane(),
@@ -1811,6 +1984,11 @@ button.dshn-cat-toggle:hover{background:var(--dsw-alias-bg-overlay);color:var(--
                 key: n.id,
                 className: 'dshn-note' + (isActive ? ' is-active' : ''),
                 onClick: () => selectNote(n.id),
+                onContextMenu: (e) => {
+                  e.preventDefault();
+                  e.stopPropagation();
+                  setNoteMenu({ noteId: n.id, x: e.clientX, y: e.clientY });
+                },
               },
               h('div', { className: 'dshn-note-title' }, n.title || t('untitled')),
               n.source ? h('button', {
@@ -1894,8 +2072,10 @@ button.dshn-cat-toggle:hover{background:var(--dsw-alias-bg-overlay);color:var(--
             h('button', { type: 'button', className: 'dshn-btn', onClick: () => resizeImage('100') }, '100%'),
             h('button', { type: 'button', className: 'dshn-btn', onClick: () => resizeImage('auto') }, t('annotOriginal')),
             h('button', { type: 'button', className: 'dshn-btn dshn-btn-primary', onClick: annotateSelectedImg }, t('annotate')))), document.body) : null,
+        noteMenu ? createPortal(h('div', { className: 'dshn-ctxmenu-backdrop', onMouseDown: () => setNoteMenu(null) },
+          noteMenuCard()), document.body) : null,
         header(),
-        h('div', { className: 'dshn-body' }, listPane(), editorPane()));
+        h('div', { className: 'dshn-body' + (listHidden ? ' is-list-hidden' : '') }, listPane(), editorPane()));
     }
 
     // ---- right-click "add to note" interaction ----------------------------
