@@ -34,7 +34,6 @@ window.__ModuleLoader__.load({
       categories: 'Categories', allNotes: 'All notes', uncategorized: 'Uncategorized', category: 'Category',
       addCategory: 'Add category', addSubcategory: 'Add subcategory', rename: 'Rename', deleteCategory: 'Delete category',
       categoryNamePlaceholder: 'Category name', categoryDeleteConfirm: 'Delete this category? Its notes become uncategorized.',
-      expandCategory: 'Expand', collapseCategory: 'Collapse',
       titlePlaceholder: 'Title',
       emptyState: 'No notes yet. Create one to start writing.',
       undo: 'Undo', redo: 'Redo',
@@ -46,11 +45,15 @@ window.__ModuleLoader__.load({
       export: 'Export',
       clearFormat: 'Clear formatting',
       copy: 'Copy',
+      cut: 'Cut',
       addToNote: 'Add to note',
       sourceFrom: 'From session',
       moveToCategory: 'Move to category',
       hideList: 'Hide list',
       showList: 'Show list',
+      imageCopied: 'Image copied',
+      imageCut: 'Image cut',
+      imageCopyFailed: 'Copy failed, please try again',
       contact: 'Contact the developer',
       contactShort: 'Feedback',
       contactTitle: 'Contact the developer',
@@ -82,7 +85,6 @@ window.__ModuleLoader__.load({
       categories: '分类', allNotes: '全部', uncategorized: '未分类', category: '分类',
       addCategory: '新建分类', addSubcategory: '新建子分类', rename: '重命名', deleteCategory: '删除分类',
       categoryNamePlaceholder: '分类名称', categoryDeleteConfirm: '删除该分类？其下笔记将变为未分类。',
-      expandCategory: '展开', collapseCategory: '折叠',
       titlePlaceholder: '标题',
       emptyState: '还没有笔记，点击“新建笔记”开始记录。',
       undo: '撤销', redo: '重做',
@@ -94,11 +96,15 @@ window.__ModuleLoader__.load({
       export: '导出',
       clearFormat: '清除格式',
       copy: '复制',
+      cut: '剪切',
       addToNote: '添加到笔记',
       sourceFrom: '来自会话',
       moveToCategory: '移动到分类',
       hideList: '隐藏列表',
       showList: '显示列表',
+      imageCopied: '图片已复制',
+      imageCut: '图片已剪切',
+      imageCopyFailed: '复制失败，请重试',
       contact: '联系开发者',
       contactShort: '反馈',
       contactTitle: '联系开发者',
@@ -183,14 +189,14 @@ window.__ModuleLoader__.load({
           + '<li>粘贴只保留纯文本（图片除外）；标题前的小箭头可折叠该标题下的内容</li></ul>'
           + '<h2>图片</h2>'
           + '<ul><li>点工具栏图片按钮上传，或直接粘贴图片（宽度超过 1280px 自动压缩）</li>'
-          + '<li>点击笔记里的图片：可选 25% / 50% / 75% / 100% / 原始宽度，或「标注」</li>'
+          + '<li>点击笔记里的图片：可选 25% / 50% / 75% / 100% / 原始宽度，或「标注」；图片菜单里还有「剪切」「复制」（带标注的图片一起带走，粘回笔记保留标注）</li>'
           + '<li>标注支持矩形框、圆圈、文字，7 种颜色、1–8px 线宽，可撤销 / 清空；再次点「标注」可继续修改</li></ul>'
           + '<h2>插入</h2>'
           + '<ul><li>链接：点链接按钮输入网址（可省略 https://）</li>'
           + '<li>符号：点「Ω」打开符号面板（7 组分类 + 最近使用）</li></ul>'
           + '<h2>组织</h2>'
-          + '<ul><li>左侧栏可新建分类 / 子分类（两级），分类可折叠、重命名、删除</li>'
-          + '<li>笔记列表可切换、删除；顶部下拉框或右键菜单可把笔记移到分类；顶栏最左边的图标可隐藏 / 显示左侧列表</li></ul>'
+          + '<ul><li>左侧「分类」下拉框可筛选分类；点「+」新建分类，选中分类后可新建子分类、重命名或删除（最多两级）</li>'
+          + '<li>笔记列表可切换、删除；编辑区顶部下拉框或右键菜单可把笔记移到分类；顶栏最左边的图标可隐藏 / 显示左侧列表</li></ul>'
           + '<h2>从会话摘录</h2>'
           + '<ul><li>在会话里选中文字后右键，选「添加到笔记」；会新建一条带「🔗 会话标题」链接的笔记，点链接可跳回原会话</li></ul>'
           + '<h2>背景与导出</h2>'
@@ -299,6 +305,87 @@ window.__ModuleLoader__.load({
         const d = JSON.parse(raw);
         return { w: d.w || 0, h: d.h || 0, items: Array.isArray(d.items) ? d.items : [] };
       } catch (_e) { return null; }
+    }
+
+    /**
+     * 标注图的显示尺寸记在 wrapper 上（图片和 SVG 标注层各占 wrapper 的 100%）；
+     * 旧数据把百分比写在 img 上，这里迁移过来，保证缩放时标注同步缩放。
+     */
+    function normalizeAnnotSizes(root) {
+      if (!root || !root.querySelectorAll) return;
+      root.querySelectorAll('.dshn-annot').forEach((wrap) => {
+        const img = wrap.querySelector('img');
+        if (!img) return;
+        const imgWidth = img.style.width;
+        if (!wrap.style.width && imgWidth && imgWidth.endsWith('%')) wrap.style.width = imgWidth;
+        img.style.width = '';
+        img.style.height = '';
+      });
+    }
+
+    function loadImageElement(src) {
+      return new Promise((resolve, reject) => {
+        const image = new Image();
+        image.onload = () => resolve(image);
+        image.onerror = () => reject(new Error('image load failed'));
+        image.src = src;
+      });
+    }
+
+    /** 把图片（含矢量标注）合成成 PNG，用于写进剪贴板。 */
+    async function imageToPngBlob(img) {
+      const w = img.naturalWidth || 0;
+      const h = img.naturalHeight || 0;
+      if (!w || !h) {
+        try {
+          const res = await fetch(img.src);
+          return res.ok ? await res.blob() : null;
+        } catch (_e) { return null; }
+      }
+      const canvas = document.createElement('canvas');
+      canvas.width = w;
+      canvas.height = h;
+      const ctx = canvas.getContext('2d');
+      ctx.drawImage(img, 0, 0, w, h);
+      const wrap = img.closest ? img.closest('.dshn-annot') : null;
+      const ann = wrap ? parseAnnot(wrap) : null;
+      if (ann && ann.items && ann.items.length) {
+        const svg = '<svg xmlns="http://www.w3.org/2000/svg" width="' + w + '" height="' + h + '" viewBox="0 0 ' + w + ' ' + h + '">'
+          + ann.items.map(annotItemSvg).join('') + '</svg>';
+        try {
+          const layer = await loadImageElement('data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg));
+          ctx.drawImage(layer, 0, 0, w, h);
+        } catch (_e) { /* 标注层绘制失败时至少复制原图 */ }
+      }
+      return new Promise((resolve) => canvas.toBlob((blob) => resolve(blob), 'image/png'));
+    }
+
+    /**
+     * 复制图片节点到剪贴板：同时写 image/png（含标注的合成图）和 text/html（保留标注 wrapper，
+     * 在笔记里粘贴时能原样还原）；Clipboard API 不可用时退回选区 + execCommand。
+     */
+    async function copyNodeToClipboard(node, img) {
+      try {
+        const blob = await imageToPngBlob(img);
+        if (blob && navigator.clipboard && navigator.clipboard.write && typeof ClipboardItem !== 'undefined') {
+          await navigator.clipboard.write([new ClipboardItem({
+            'image/png': blob,
+            'text/html': new Blob([node.outerHTML], { type: 'text/html' }),
+          })]);
+          return true;
+        }
+      } catch (_e) { /* 走选区复制兜底 */ }
+      try {
+        const sel = window.getSelection();
+        if (!sel) return false;
+        const range = document.createRange();
+        range.selectNode(node);
+        sel.removeAllRanges();
+        sel.addRange(range);
+        return document.execCommand('copy');
+      } catch (_e) {
+        return false;
+      }
     }
 
     function AnnotationModal({ t, src, imgW, imgH, items, onSave, onCancel }) {
@@ -718,20 +805,6 @@ window.__ModuleLoader__.load({
       try { localStorage.setItem(RECENT_SYMBOLS_KEY, JSON.stringify(list)); } catch { /* 配额满：静默降级 */ }
     }
 
-    const COLLAPSED_CATS_KEY = 'dsh-notes:collapsed-cats';
-
-    function readCollapsedCats() {
-      try {
-        const raw = JSON.parse(localStorage.getItem(COLLAPSED_CATS_KEY) ?? '[]');
-        if (!Array.isArray(raw)) return [];
-        return raw.filter((s) => typeof s === 'string');
-      } catch { return []; }
-    }
-
-    function writeCollapsedCats(list) {
-      try { localStorage.setItem(COLLAPSED_CATS_KEY, JSON.stringify(list)); } catch { /* 配额满：静默降级 */ }
-    }
-
     const LIST_HIDDEN_KEY = 'dsh-notes:list-hidden';
 
     function readListHidden() {
@@ -809,18 +882,17 @@ window.__ModuleLoader__.load({
 .dshn-body.is-list-hidden .dshn-list{display:none}
 .dshn-list{width:284px;flex:none;border-right:1px solid var(--dsw-alias-border-l1);overflow-y:auto;padding:12px;background:var(--dsw-alias-bg-layer-1)}
 .dshn-list-empty{padding:16px;color:var(--dsw-alias-label-secondary);font-size:13px;line-height:1.6}
-.dshn-cats-header{display:flex;align-items:center;justify-content:space-between;padding:0 8px 6px;font-size:11px;font-weight:600;color:var(--dsw-alias-label-secondary);text-transform:uppercase;letter-spacing:.04em}
-.dshn-cat-row{display:flex;align-items:center;gap:4px;height:28px;padding-right:6px;border-radius:7px;cursor:pointer;color:var(--dsw-alias-label-secondary);font-size:13px;transition:background .1s ease,color .1s ease}
-.dshn-cat-row:hover{background:var(--dsw-alias-bg-layer-2);color:var(--dsw-alias-label-primary)}
-.dshn-cat-row.is-active{background:var(--dsw-alias-bg-layer-2);color:var(--dshn-accent);font-weight:600}
-.dshn-cat-name{flex:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.dshn-cat-actions{display:flex;gap:2px;opacity:0;transition:opacity .1s ease}
-.dshn-cat-row:hover .dshn-cat-actions{opacity:1}
+.dshn-cats{display:flex;flex-direction:column;gap:6px}
+.dshn-cats-header{display:flex;align-items:center;justify-content:space-between;padding:0 2px;font-size:11px;font-weight:600;color:var(--dsw-alias-label-secondary);text-transform:uppercase;letter-spacing:.04em}
+.dshn-cat-dropdown{width:100%;height:30px;padding:0 8px;border:1px solid var(--dsw-alias-border-l1);border-radius:7px;background:var(--dsw-alias-bg-layer-1);color:var(--dsw-alias-label-primary);font-size:13px;font-family:inherit;outline:none;cursor:pointer}
+.dshn-cat-dropdown:hover{border-color:var(--dsw-alias-border-l2)}
+.dshn-cat-dropdown:focus{border-color:var(--dshn-accent)}
+.dshn-cat-manage{display:flex;flex-wrap:wrap;gap:4px}
+.dshn-cat-manage-btn{height:24px;padding:0 7px;border:1px solid var(--dsw-alias-border-l1);border-radius:6px;background:transparent;color:var(--dsw-alias-label-secondary);font-size:11px;font-family:inherit;line-height:1;cursor:pointer;white-space:nowrap}
+.dshn-cat-manage-btn:hover{background:var(--dsw-alias-bg-layer-2);color:var(--dsw-alias-label-primary)}
+.dshn-cat-manage-btn.danger:hover{color:var(--dsw-alias-state-error-primary);border-color:var(--dsw-alias-state-error-primary)}
 .dshn-cat-btn{display:inline-flex;align-items:center;justify-content:center;width:20px;height:20px;border:none;background:transparent;color:var(--dsw-alias-label-secondary);border-radius:5px;cursor:pointer;font-size:12px;line-height:1;transition:background .1s ease,color .1s ease}
 .dshn-cat-btn:hover{background:var(--dsw-alias-bg-overlay);color:var(--dsw-alias-label-primary)}
-.dshn-cat-toggle{flex:none;width:16px;height:18px;display:inline-flex;align-items:center;justify-content:center;padding:0;font-size:11px;line-height:1;color:var(--dsw-alias-label-secondary);border:none;background:transparent}
-button.dshn-cat-toggle{cursor:pointer;border-radius:4px}
-button.dshn-cat-toggle:hover{background:var(--dsw-alias-bg-overlay);color:var(--dsw-alias-label-primary)}
 .dshn-list-divider{height:1px;background:var(--dsw-alias-border-l1);margin:8px 0}
 .dshn-cat-select{flex:none;margin-right:12px;height:28px;padding:0 6px;border:1px solid var(--dsw-alias-border-l1);border-radius:7px;background:var(--dsw-alias-bg-layer-1);color:var(--dsw-alias-label-primary);font-size:12px;font-family:inherit;outline:none;max-width:160px}
 .dshn-cat-select:focus{border-color:var(--dshn-accent)}
@@ -879,7 +951,7 @@ button.dshn-cat-toggle:hover{background:var(--dsw-alias-bg-overlay);color:var(--
 .dshn-btn-danger{background:#dc2626;border-color:transparent;color:#fff}
 .dshn-btn-danger:hover{background:#b91c1c}
 .dshn-annot{position:relative;display:inline-block;max-width:100%;vertical-align:top;margin:.5em 0}
-.dshn-annot img{display:block;max-width:100%;border-radius:8px}
+.dshn-annot img{display:block;width:100%;height:auto;max-width:100%;border-radius:8px}
 .dshn-annot-svg{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
 .dshn-annot-card{min-width:480px;max-width:92vw}
 .dshn-annot-tools{display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin-bottom:12px}
@@ -943,6 +1015,7 @@ button.dshn-cat-toggle:hover{background:var(--dsw-alias-bg-overlay);color:var(--
 .dshn-ctxmenu-item.is-active{color:var(--dshn-accent);font-weight:600}
 .dshn-ctxmenu-check{flex:none;width:14px;text-align:center}
 .dshn-ctxmenu-sep{height:1px;background:var(--dsw-alias-border-l1);margin:4px 6px}
+.dshn-toast{position:fixed;left:50%;bottom:28px;transform:translateX(-50%);z-index:160;padding:7px 14px;border-radius:999px;background:var(--dsw-alias-bg-overlay);border:1px solid var(--dsw-alias-border-l2);color:var(--dsw-alias-label-primary);font-size:12px;box-shadow:0 8px 24px rgba(0,0,0,.2);pointer-events:none}
 @media (max-width:720px){
   .dshn-body{flex-direction:column}
   .dshn-list{width:100%;max-height:40%;border-right:none;border-bottom:1px solid var(--dsw-alias-border-l1)}
@@ -1151,10 +1224,10 @@ button.dshn-cat-toggle:hover{background:var(--dsw-alias-bg-overlay);color:var(--
       const [annot, setAnnot] = useState(null); // null | { imgEl, src, w, h, items }
       const [imgMenu, setImgMenu] = useState(null); // null | { imgEl, x, y }
       const [noteMenu, setNoteMenu] = useState(null); // null | { noteId, x, y }
+      const [toast, setToast] = useState('');
       const [recentSymbols, setRecentSymbols] = useState(() => readRecentSymbols());
       const [symbolTab, setSymbolTab] = useState(SYMBOL_TABS[0].key);
       const [categoryFilter, setCategoryFilter] = useState('all'); // 'all' | 'none' | categoryId
-      const [collapsedCategoryIds, setCollapsedCategoryIds] = useState(() => readCollapsedCats());
       const [listHidden, setListHidden] = useState(() => readListHidden());
       const [saveState, setSaveState] = useState('saved');
       const [savedAt, setSavedAt] = useState('');
@@ -1217,6 +1290,7 @@ button.dshn-cat-toggle:hover{background:var(--dsw-alias-bg-overlay);color:var(--
       useEffect(() => {
         if (editorRef.current && activeNote) {
           editorRef.current.innerHTML = activeNote.html || '';
+          normalizeAnnotSizes(editorRef.current);
           savedRange.current = null;
           syncFoldToggles();
         }
@@ -1489,7 +1563,13 @@ button.dshn-cat-toggle:hover{background:var(--dsw-alias-bg-overlay);color:var(--
       function resizeImage(pct) {
         if (!imgMenu || !imgMenu.imgEl) return;
         const img = imgMenu.imgEl;
-        if (pct === 'auto') {
+        const wrap = img.closest('.dshn-annot');
+        if (wrap) {
+          // 标注图：宽度记在 wrapper 上，img 和 SVG 标注层都跟着 100% 缩放
+          wrap.style.width = pct === 'auto' ? '' : pct + '%';
+          img.style.width = '';
+          img.style.height = '';
+        } else if (pct === 'auto') {
           img.style.width = '';
           img.style.height = '';
         } else {
@@ -1507,13 +1587,43 @@ button.dshn-cat-toggle:hover{background:var(--dsw-alias-bg-overlay);color:var(--
         openAnnotFor(img);
       }
 
+      function showToast(message) {
+        setToast(message);
+        window.setTimeout(() => setToast((cur) => (cur === message ? '' : cur)), 1800);
+      }
+
+      /** 复制 / 剪切当前菜单选中的图片（连带标注 wrapper）；cut=true 时复制成功后移除该图片。 */
+      async function copyImageSelected(cut) {
+        if (!imgMenu || !imgMenu.imgEl) return;
+        const img = imgMenu.imgEl;
+        const node = img.closest('.dshn-annot') || img;
+        setImgMenu(null);
+        const ok = await copyNodeToClipboard(node, img);
+        if (!ok) {
+          showToast(t('imageCopyFailed'));
+          return;
+        }
+        if (cut) {
+          node.remove();
+          saveSelection();
+          commitHtml();
+        }
+        showToast(t(cut ? 'imageCut' : 'imageCopied'));
+      }
+
       function saveAnnot(newItems) {
         if (!annot) return;
-        const target = annot.imgEl.closest('.dshn-annot') || annot.imgEl;
+        const oldWrap = annot.imgEl.closest('.dshn-annot');
+        const oldWidth = oldWrap ? oldWrap.style.width : annot.imgEl.style.width;
+        const target = oldWrap || annot.imgEl;
         const tmp = document.createElement('div');
         tmp.innerHTML = annotHtml(annot.src, annot.w, annot.h, newItems);
         const node = tmp.firstChild;
-        if (node) target.replaceWith(node);
+        if (node) {
+          // 保留当前的显示比例，避免标注保存后图片弹回原始宽度
+          if (oldWidth && oldWidth.endsWith('%')) node.style.width = oldWidth;
+          target.replaceWith(node);
+        }
         setAnnot(null);
         saveSelection();
         commitHtml();
@@ -1534,6 +1644,18 @@ button.dshn-cat-toggle:hover{background:var(--dsw-alias-bg-overlay);color:var(--
       function onPaste(e) {
         const cd = e.clipboardData;
         if (!cd) return;
+        // 从笔记里复制的带标注图片：原样插入，保留矢量标注 wrapper
+        const html = cd.getData('text/html');
+        if (html && html.indexOf('dshn-annot') !== -1) {
+          const wrap = new DOMParser().parseFromString(html, 'text/html').querySelector('.dshn-annot');
+          if (wrap) {
+            e.preventDefault();
+            document.execCommand('insertHTML', false, wrap.outerHTML);
+            saveSelection();
+            commitHtml();
+            return;
+          }
+        }
         // 图片优先：粘贴图片走压缩插入
         const items = cd.items;
         if (items) {
@@ -1625,20 +1747,11 @@ button.dshn-cat-toggle:hover{background:var(--dsw-alias-bg-overlay);color:var(--
           categories: d.categories.filter((c) => c.id !== id && c.parentId !== id),
           notes: d.notes.map((n) => (n.categoryId === id ? { ...n, categoryId: null } : n)),
         }));
-        setCollapsedCategoryIds((prev) => prev.filter((x) => x !== id));
         if (categoryFilter === id) setCategoryFilter('all');
       }
 
       function moveNote(id, categoryId) {
         setData((d) => ({ ...d, notes: d.notes.map((n) => (n.id === id ? { ...n, categoryId, updatedAt: Date.now() } : n)) }));
-      }
-
-      function toggleCategoryCollapsed(id) {
-        setCollapsedCategoryIds((prev) => {
-          const next = prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id];
-          writeCollapsedCats(next);
-          return next;
-        });
       }
 
       function symbolCell(sym, key) {
@@ -1893,48 +2006,43 @@ button.dshn-cat-toggle:hover{background:var(--dsw-alias-bg-overlay);color:var(--
           h('button', { type: 'button', className: 'dshn-btn dshn-btn-primary', onClick: createNote }, plusGlyph(14), t('newNote')));
       }
 
-      function catRow(filterKey, label, depth, node, hasChildren, collapsed, onToggle) {
-        const active = categoryFilter === filterKey;
-        return h('div', {
-          key: filterKey,
-          className: 'dshn-cat-row' + (active ? ' is-active' : ''),
-          style: { paddingLeft: (8 + depth * 14) + 'px' },
-          onClick: () => setCategoryFilter(filterKey),
-        },
-        hasChildren
-          ? h('button', { type: 'button', className: 'dshn-cat-toggle', title: collapsed ? t('expandCategory') : t('collapseCategory'), onClick: (e) => { e.stopPropagation(); onToggle(); } }, collapsed ? '▸' : '▾')
-          : h('span', { className: 'dshn-cat-toggle', 'aria-hidden': true }),
-        h('span', { className: 'dshn-cat-name' }, label),
-        h('span', { className: 'dshn-cat-actions' },
-          node
-            ? h('button', { type: 'button', className: 'dshn-cat-btn', title: t('addSubcategory'), onClick: (e) => { e.stopPropagation(); createCategory(node.category.id); } }, '+')
-            : null,
-          node
-            ? h('button', { type: 'button', className: 'dshn-cat-btn', title: t('rename'), onClick: (e) => { e.stopPropagation(); renameCategory(node.category.id); } }, '✎')
-            : null,
-          node
-            ? h('button', { type: 'button', className: 'dshn-cat-btn', title: t('deleteCategory'), onClick: (e) => { e.stopPropagation(); deleteCategory(node.category.id); } }, '×')
-            : null));
-      }
-
-      function renderCategoryNodes(nodes, depth) {
-        return nodes.map((node) => {
-          const hasChildren = node.children.length > 0;
-          const collapsed = collapsedCategoryIds.includes(node.category.id);
-          const rows = [catRow(node.category.id, node.category.name, depth, node, hasChildren, collapsed, () => toggleCategoryCollapsed(node.category.id))];
-          if (!collapsed) rows.push(...renderCategoryNodes(node.children, depth + 1));
-          return rows;
-        });
-      }
-
       function categoryPane() {
+        const flat = flattenCategories(categories);
+        const selected = flat.find((c) => c.id === categoryFilter) || null;
         return h('div', { className: 'dshn-cats' },
           h('div', { className: 'dshn-cats-header' },
             h('span', null, t('categories')),
-            h('button', { type: 'button', className: 'dshn-cat-btn', title: t('addCategory'), onClick: () => createCategory(null) }, '+')),
-          catRow('all', t('allNotes'), 0, null, false, false, null),
-          catRow('none', t('uncategorized'), 0, null, false, false, null),
-          renderCategoryNodes(buildCategoryTree(categories), 0));
+            h('button', {
+              type: 'button', className: 'dshn-cat-btn', title: t('addCategory'), 'aria-label': t('addCategory'),
+              onClick: () => createCategory(null),
+            }, '+')),
+          h('select', {
+            className: 'dshn-cat-dropdown',
+            value: categoryFilter,
+            'aria-label': t('category'),
+            title: t('category'),
+            onChange: (e) => setCategoryFilter(e.target.value),
+          },
+          h('option', { value: 'all' }, t('allNotes')),
+          h('option', { value: 'none' }, t('uncategorized')),
+          flat.map((c) => h('option', { key: c.id, value: c.id }, '\u3000'.repeat(c.depth) + c.name))),
+          selected
+            ? h('div', { className: 'dshn-cat-manage' },
+                selected.depth === 0
+                  ? h('button', {
+                      type: 'button', className: 'dshn-cat-manage-btn',
+                      title: t('addSubcategory'), onClick: () => createCategory(selected.id),
+                    }, '+ ' + t('addSubcategory'))
+                  : null,
+                h('button', {
+                  type: 'button', className: 'dshn-cat-manage-btn',
+                  title: t('rename'), onClick: () => renameCategory(selected.id),
+                }, '✎ ' + t('rename')),
+                h('button', {
+                  type: 'button', className: 'dshn-cat-manage-btn danger',
+                  title: t('deleteCategory'), onClick: () => deleteCategory(selected.id),
+                }, '× ' + t('deleteCategory')))
+            : null);
       }
 
       /** 笔记右键菜单：选一个分类，把这条笔记挪过去 */
@@ -2071,7 +2179,11 @@ button.dshn-cat-toggle:hover{background:var(--dsw-alias-bg-overlay);color:var(--
             h('button', { type: 'button', className: 'dshn-btn', onClick: () => resizeImage('75') }, '75%'),
             h('button', { type: 'button', className: 'dshn-btn', onClick: () => resizeImage('100') }, '100%'),
             h('button', { type: 'button', className: 'dshn-btn', onClick: () => resizeImage('auto') }, t('annotOriginal')),
+            h('span', { className: 'dshn-sep', 'aria-hidden': true }),
+            h('button', { type: 'button', className: 'dshn-btn', onClick: () => copyImageSelected(true) }, t('cut')),
+            h('button', { type: 'button', className: 'dshn-btn', onClick: () => copyImageSelected(false) }, t('copy')),
             h('button', { type: 'button', className: 'dshn-btn dshn-btn-primary', onClick: annotateSelectedImg }, t('annotate')))), document.body) : null,
+        toast ? createPortal(h('div', { className: 'dshn-toast', role: 'status' }, toast), document.body) : null,
         noteMenu ? createPortal(h('div', { className: 'dshn-ctxmenu-backdrop', onMouseDown: () => setNoteMenu(null) },
           noteMenuCard()), document.body) : null,
         header(),
