@@ -35,6 +35,76 @@
           "en": "Export",
           "zh": "导出"
         }
+      },
+      "todo": {
+        "title": {
+          "en": "To-do",
+          "zh": "待办"
+        }
+      },
+      "calendar": {
+        "title": {
+          "en": "Calendar",
+          "zh": "日历"
+        }
+      },
+      "reminder": {
+        "title": {
+          "en": "Reminder",
+          "zh": "提醒"
+        }
+      },
+      "study": {
+        "title": {
+          "en": "Study",
+          "zh": "学习"
+        }
+      },
+      "video": {
+        "title": {
+          "en": "Video",
+          "zh": "视频"
+        }
+      },
+      "pdf": {
+        "title": {
+          "en": "PDF",
+          "zh": "PDF"
+        }
+      },
+      "webclip": {
+        "title": {
+          "en": "Web Clip",
+          "zh": "剪藏"
+        }
+      },
+      "webpage": {
+        "title": {
+          "en": "Web Page",
+          "zh": "网页"
+        }
+      },
+      "archive": {
+        "title": {
+          "en": "Archive",
+          "zh": "归档"
+        }
+      }
+    },
+    "sortKeys": {
+      "npm_weekly_downloads": {
+        "title": {
+          "en": "Weekly downloads",
+          "zh": "周下载量"
+        },
+        "order": "desc"
+      },
+      "github_stars": {
+        "title": {
+          "en": "GitHub stars",
+          "zh": "GitHub 星标"
+        },
+        "order": "desc"
       }
     }
   },
@@ -47,9 +117,9 @@
       },
       "description": {
         "en": "Rich-text notes with image annotation, link/symbol insertion, two-level categories, page backgrounds, session capture and export.",
-        "zh": "富文本笔记：图片上传与标注、链接、符号面板、两级分类、页面背景、从会话摘录与 Markdown / HTML / JSON 导出。"
+        "zh": "富文本笔记：图片上传与标注、链接与符号插入、两级分类、页面背景、会话摘录，支持 Markdown / HTML / JSON 导出。"
       },
-      "icon": "https://cdn.jsdelivr.net/npm/@magic_01/dsh-notes@1.1.5/icon.svg",
+      "icon": "https://cdn.jsdelivr.net/npm/@magic_01/dsh-notes@1.1.11/icon.svg",
       "author": "magic_01",
       "homepage": "https://github.com/magic-tab-01/dsh-notes",
       "repository": {
@@ -67,7 +137,11 @@
           "notes",
           "editor",
           "export"
-        ]
+        ],
+        "sortKeys": {
+          "npm_weekly_downloads": 922,
+          "github_stars": 0
+        }
       },
       "versions": [
         {
@@ -208,6 +282,271 @@
           },
           "engines": {
             "dsh": ">=0.2.0"
+          }
+        },
+        {
+          "version": "1.1.9",
+          "publishTimestamp": 1797388372,
+          "source": {
+            "type": "npm"
+          },
+          "engines": {
+            "dsh": ">=0.2.0"
+          }
+        },
+        {
+          "version": "1.1.11",
+          "publishTimestamp": 1797495664,
+          "source": {
+            "type": "npm"
+          },
+          "engines": {
+            "dsh": ">=0.2.0"
+          }
+        }
+      ]
+    },
+    {
+      "name": "@magic_01/dsh-study",
+      "title": {
+        "en": "Study",
+        "zh": "学习"
+      },
+      "description": {
+        "en": "DSH study panel: watch Bilibili and local videos, take timestamped notes beside the video, turn any frame into a note with one click, read PDFs and slides with highlights and annotations.",
+        "zh": "学习面板：B 站 / 本地视频边看边记、一键把画面变成笔记，PDF 与幻灯片高亮批注。"
+      },
+      "icon": "https://cdn.jsdelivr.net/npm/@magic_01/dsh-study@0.7.2/icon.svg",
+      "author": "magic_01",
+      "homepage": "https://www.npmjs.com/package/@magic_01/dsh-study",
+      "metadata": {
+        "category": "ui",
+        "keywords": [
+          "dsh",
+          "dsh-plugin",
+          "bilibili",
+          "study",
+          "notes",
+          "pdf",
+          "annotations",
+          "ffmpeg",
+          "vision"
+        ],
+        "labels": [
+          "study",
+          "video",
+          "pdf",
+          "notes"
+        ],
+        "sortKeys": {
+          "npm_weekly_downloads": 75
+        }
+      },
+      "versions": [
+        {
+          "version": "0.5.0",
+          "publishTimestamp": 1796048018,
+          "source": {
+            "type": "npm"
+          },
+          "engines": {
+            "dsh": ">=0.2.1"
+          }
+        },
+        {
+          "version": "0.6.1",
+          "publishTimestamp": 1796057878,
+          "source": {
+            "type": "npm"
+          },
+          "engines": {
+            "dsh": ">=0.2.1"
+          }
+        },
+        {
+          "version": "0.7.0",
+          "publishTimestamp": 1796485954,
+          "source": {
+            "type": "npm"
+          },
+          "engines": {
+            "dsh": ">=0.2.1"
+          }
+        },
+        {
+          "version": "0.7.1",
+          "publishTimestamp": 1796487944,
+          "source": {
+            "type": "npm"
+          },
+          "engines": {
+            "dsh": ">=0.2.1"
+          }
+        },
+        {
+          "version": "0.7.2",
+          "publishTimestamp": 1797497074,
+          "source": {
+            "type": "npm"
+          },
+          "engines": {
+            "dsh": ">=0.2.1"
+          }
+        }
+      ]
+    },
+    {
+      "name": "@magic_01/dsh-sidebar-todo",
+      "title": {
+        "en": "To-dos",
+        "zh": "待办"
+      },
+      "description": {
+        "en": "DeepSeek Harness sidebar to-dos: lists, tags, subtasks, reminders and recurring tasks, with kanban/calendar/quadrant/statistics views; the agent can read and write the same data.",
+        "zh": "DeepSeek Harness 侧栏待办：清单/标签/子任务、提醒与重复任务、看板/月周日历/四象限/统计，Agent 可读写同一份数据。"
+      },
+      "icon": "https://cdn.jsdelivr.net/npm/@magic_01/dsh-sidebar-todo@1.0.17/icon.svg",
+      "author": "magic_01",
+      "homepage": "https://github.com/magic-tab-01/dsh-sidebar-todo",
+      "repository": {
+        "url": "https://github.com/magic-tab-01/dsh-sidebar-todo"
+      },
+      "metadata": {
+        "category": "ui",
+        "keywords": [
+          "dsh",
+          "dsh-plugin",
+          "deepseek-harness",
+          "todo",
+          "task",
+          "sidebar",
+          "subtasks",
+          "calendar"
+        ],
+        "labels": [
+          "todo",
+          "calendar",
+          "reminder"
+        ],
+        "sortKeys": {
+          "npm_weekly_downloads": 48,
+          "github_stars": 0
+        }
+      },
+      "versions": [
+        {
+          "version": "1.0.1",
+          "publishTimestamp": 1795448251,
+          "source": {
+            "type": "npm"
+          },
+          "engines": {
+            "dsh": ">=0.2.2-rc.1 <0.3.0-0"
+          }
+        },
+        {
+          "version": "1.0.8",
+          "publishTimestamp": 1795453095,
+          "source": {
+            "type": "npm"
+          },
+          "engines": {
+            "dsh": ">=0.2.2-rc.1 <0.3.0-0"
+          }
+        },
+        {
+          "version": "1.0.16",
+          "publishTimestamp": 1796227743,
+          "source": {
+            "type": "npm"
+          },
+          "engines": {
+            "dsh": ">=0.2.2-rc.1 <0.3.0-0"
+          }
+        },
+        {
+          "version": "1.0.17",
+          "publishTimestamp": 1797496925,
+          "source": {
+            "type": "npm"
+          },
+          "engines": {
+            "dsh": ">=0.2.2-rc.1 <0.4.0-0"
+          }
+        }
+      ]
+    },
+    {
+      "name": "@magic_01/webclip",
+      "title": {
+        "en": "Web Clip",
+        "zh": "剪藏"
+      },
+      "description": {
+        "en": "DeepSeek Harness web clip: save a page's title, summary and full HTML snapshot from a URL, reopen it anytime, and let the agent read the full text.",
+        "zh": "网页剪藏：粘贴网址即可保存标题、简介和完整 HTML 快照，随时打开原文，Agent 可读取全文。"
+      },
+      "icon": "https://cdn.jsdelivr.net/npm/@magic_01/webclip@1.0.4/icon.svg",
+      "author": "magic_01",
+      "homepage": "https://github.com/magic-tab-01/dsh-webclip",
+      "repository": {
+        "url": "https://github.com/magic-tab-01/dsh-webclip"
+      },
+      "metadata": {
+        "category": "ui",
+        "keywords": [
+          "deepseek-harness",
+          "dsh",
+          "dsh-plugin",
+          "webclip",
+          "clipper",
+          "webpage",
+          "archive"
+        ],
+        "labels": [
+          "webclip",
+          "webpage",
+          "archive"
+        ],
+        "sortKeys": {
+          "npm_weekly_downloads": 257,
+          "github_stars": 0
+        }
+      },
+      "versions": [
+        {
+          "version": "1.0.0",
+          "publishTimestamp": 1794382424,
+          "source": {
+            "type": "npm"
+          }
+        },
+        {
+          "version": "1.0.1",
+          "publishTimestamp": 1794669392,
+          "source": {
+            "type": "npm"
+          }
+        },
+        {
+          "version": "1.0.2",
+          "publishTimestamp": 1794736889,
+          "source": {
+            "type": "npm"
+          }
+        },
+        {
+          "version": "1.0.3",
+          "publishTimestamp": 1797173609,
+          "source": {
+            "type": "npm"
+          }
+        },
+        {
+          "version": "1.0.4",
+          "publishTimestamp": 1797496999,
+          "source": {
+            "type": "npm"
           }
         }
       ]

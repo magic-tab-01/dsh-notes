@@ -24,7 +24,7 @@ DSH 不内置插件市场。启用可选的 **自定义插件索引** 组合包�
 https://cdn.jsdelivr.net/gh/magic-tab-01/dsh-notes@main/market/index.json
 ```
 
-这份索引由 [`market/index.json`](market/index.json) 提供，格式是 plugin-market index format 1。发版后运行 `npm run market` 重新生成（`npm run market:check` 只校验不写文件）。
+这份索引由 [`market/index.json`](market/index.json) 提供，格式是 plugin-market index format 1，同时收录 magic_01 的 dsh-notes、dsh-study、dsh-sidebar-todo、webclip 四个插件，并用 npm 周下载量 / GitHub star 作为排序键。发版后运行 `npm run market` 重新生成（`npm run market:check` 只校验不写文件）。
 
 ## 一分钟上手
 
