@@ -159,6 +159,157 @@ window.__ModuleLoader__.load({
       return content;
     }
 
+    const BLOCK_TAGS = new Set(['P', 'DIV', 'BLOCKQUOTE', 'H1', 'H2', 'H3', 'H4', 'H5', 'H6', 'UL', 'OL', 'PRE', 'TABLE', 'HR', 'FIGURE']);
+    const NO_SPLIT_SELECTOR = 'li,ul,ol,pre,table,td,th,blockquote';
+
+    /** closest() 但只在编辑区内匹配，避免误命中宿主页面的祖先标签 */
+    function closestWithin(el, selector, root) {
+      const hit = el.closest(selector);
+      return hit && root.contains(hit) ? hit : null;
+    }
+
+    /**
+     * 把被 div / p / 标题包裹的块级内容提升出来，并拆开混排的行内容。
+     * execCommand('formatBlock') 遇到 <div><h1>…</h1></div> 这类结构时会生成
+     * 嵌套标题，导致后续对“下一行”设置标题时表现异常，所以先做拍平。
+     */
+    function flattenBlockWrappers(root) {
+      let changed = true;
+      while (changed) {
+        changed = false;
+        const list = Array.from(root.querySelectorAll('div,p,h1,h2,h3,h4,h5,h6'));
+        for (const el of list) {
+          if (!root.contains(el) || closestWithin(el, 'li,ul,ol,pre,table,td,th', root)) continue;
+          const kids = Array.from(el.childNodes);
+          if (!kids.some((n) => n.nodeType === 1 && BLOCK_TAGS.has(n.tagName))) continue;
+          const parent = el.parentNode;
+          if (!parent) continue;
+          let group = [];
+          const flush = () => {
+            if (group.length === 0) return;
+            const block = el.cloneNode(false);
+            group.forEach((n) => block.appendChild(n));
+            parent.insertBefore(block, el);
+            group = [];
+          };
+          for (const n of kids) {
+            if (n.nodeType === 1 && BLOCK_TAGS.has(n.tagName)) {
+              flush();
+              parent.insertBefore(n, el);
+            } else {
+              group.push(n);
+            }
+          }
+          flush();
+          el.remove();
+          changed = true;
+        }
+      }
+    }
+
+    /** 把一个用 <br> 分行的块拆成每个视觉行一个同类型块 */
+    function splitContainerByBr(el) {
+      const parent = el.parentNode;
+      if (!parent) return false;
+      const children = Array.from(el.childNodes);
+      if (!children.some((n) => n.nodeType === 1 && n.tagName === 'BR')) return false;
+      // 空行占位（<div><br></div>）不拆，否则一行会变两行
+      if (el.textContent.replace(/[\s\u00a0\u200b]+/g, '') === '' && !el.querySelector('img,svg')) return false;
+      const segments = [[]];
+      for (const n of children) {
+        if (n.nodeType === 1 && n.tagName === 'BR') segments.push([]);
+        else segments[segments.length - 1].push(n);
+      }
+      for (const seg of segments) {
+        const block = el.cloneNode(false);
+        seg.forEach((n) => block.appendChild(n));
+        if (!block.firstChild) block.appendChild(document.createElement('br'));
+        parent.insertBefore(block, el);
+      }
+      el.remove();
+      return true;
+    }
+
+    /** 只拆与当前选区相交的 <br> 分行块，避免改到笔记里其他地方 */
+    function splitLineContainers(root, selRange) {
+      const candidates = Array.from(root.querySelectorAll('p,div,h1,h2,h3,h4,h5,h6'));
+      for (const el of candidates) {
+        if (!root.contains(el) || closestWithin(el, NO_SPLIT_SELECTOR, root)) continue;
+        if (!Array.from(el.children).some((c) => c.tagName === 'BR')) continue;
+        let touches = false;
+        try { touches = selRange.intersectsNode(el); } catch (_e) { touches = false; }
+        if (touches) splitContainerByBr(el);
+      }
+    }
+
+    function insertMarkerAt(node, offset, marker) {
+      if (node.nodeType === 3) {
+        if (offset <= 0) node.parentNode.insertBefore(marker, node);
+        else if (offset >= node.nodeValue.length) node.parentNode.insertBefore(marker, node.nextSibling);
+        else {
+          const right = node.splitText(offset);
+          node.parentNode.insertBefore(marker, right);
+        }
+      } else {
+        node.insertBefore(marker, node.childNodes[offset] || null);
+      }
+    }
+
+    function makeSelectionMarker(label) {
+      const s = document.createElement('span');
+      s.setAttribute('data-dshn-sel', label);
+      s.contentEditable = 'false';
+      s.style.display = 'none';
+      return s;
+    }
+
+    function insertSelectionMarkers(root, range) {
+      if (!root.contains(range.startContainer) || !root.contains(range.endContainer)) return null;
+      if (range.collapsed) {
+        const m = makeSelectionMarker('start');
+        insertMarkerAt(range.startContainer, range.startOffset, m);
+        return { start: m, end: m };
+      }
+      const startM = makeSelectionMarker('start');
+      const endM = makeSelectionMarker('end');
+      const sc = range.startContainer;
+      const so = range.startOffset;
+      const ec = range.endContainer;
+      const eo = range.endOffset;
+      insertMarkerAt(ec, eo, endM);
+      insertMarkerAt(sc, so, startM);
+      if (!startM.isConnected || !endM.isConnected) {
+        startM.remove();
+        endM.remove();
+        return null;
+      }
+      return { start: startM, end: endM };
+    }
+
+    function restoreSelectionFromMarkers(markers) {
+      const sel = window.getSelection();
+      if (!sel) return false;
+      if (markers.start === markers.end) {
+        if (!markers.start.isConnected) return false;
+        const r = document.createRange();
+        r.setStartAfter(markers.start);
+        r.collapse(true);
+        markers.start.remove();
+        sel.removeAllRanges();
+        sel.addRange(r);
+        return true;
+      }
+      if (!markers.start.isConnected || !markers.end.isConnected) return false;
+      const r = document.createRange();
+      r.setStartAfter(markers.start);
+      r.setEndBefore(markers.end);
+      markers.start.remove();
+      markers.end.remove();
+      sel.removeAllRanges();
+      sel.addRange(r);
+      return true;
+    }
+
     function normalizeNote(n) {
       return {
         id: n.id || uid(),
@@ -1290,6 +1441,7 @@ window.__ModuleLoader__.load({
       useEffect(() => {
         if (editorRef.current && activeNote) {
           editorRef.current.innerHTML = activeNote.html || '';
+          flattenBlockWrappers(editorRef.current);
           normalizeAnnotSizes(editorRef.current);
           savedRange.current = null;
           syncFoldToggles();
@@ -1355,19 +1507,15 @@ window.__ModuleLoader__.load({
       function syncFoldToggles() {
         const root = editorRef.current;
         if (!root) return;
+        // 每个标题都保留箭头：同级标题紧跟时前一个标题没有可折叠内容，但箭头消失会让用户误以为设置失败
         root.querySelectorAll('h1,h2,h3,h4,h5,h6').forEach((h) => {
-          const has = !!h.querySelector(':scope > .dshn-fold-toggle');
-          const should = foldableContentOf(h).length > 0;
-          if (should && !has) {
+          if (!h.querySelector(':scope > .dshn-fold-toggle')) {
             const t = document.createElement('span');
             t.className = 'dshn-fold-toggle';
             t.contentEditable = 'false';
             t.addEventListener('mousedown', (e) => { e.preventDefault(); e.stopPropagation(); });
             t.addEventListener('click', (e) => { e.preventDefault(); e.stopPropagation(); toggleFold(h); });
             h.insertBefore(t, h.firstChild);
-          } else if (!should && has) {
-            const t = h.querySelector(':scope > .dshn-fold-toggle');
-            if (t) t.remove();
           }
         });
       }
@@ -1384,6 +1532,47 @@ window.__ModuleLoader__.load({
         restoreSelection();
         stripFoldToggles();
         document.execCommand(cmd, false, value);
+        saveSelection();
+        commitHtml();
+        syncFoldToggles();
+      }
+
+      /**
+       * 设置块级格式（标题 / 正文 / 引用）。
+       * 先把 <div>…<br>…</div> 这类“一个块里多行”的结构拆成独立的块，
+       * 再让 formatBlock 只作用于选中的那一行，避免生成嵌套标题。
+       */
+      function applyBlockFormat(tag) {
+        saveSelection();
+        restoreSelection();
+        const root = editorRef.current;
+        const sel = window.getSelection();
+        if (!root || !sel || sel.rangeCount === 0) return;
+        const range = sel.getRangeAt(0);
+        if (!root.contains(range.startContainer) || !root.contains(range.endContainer)) return;
+        stripFoldToggles();
+        const markers = insertSelectionMarkers(root, range);
+        if (markers) {
+          flattenBlockWrappers(root);
+          const liveRange = document.createRange();
+          if (markers.start === markers.end) {
+            liveRange.setStartAfter(markers.start);
+            liveRange.collapse(true);
+          } else {
+            liveRange.setStartAfter(markers.start);
+            liveRange.setEndBefore(markers.end);
+          }
+          splitLineContainers(root, liveRange);
+          if (!restoreSelectionFromMarkers(markers)) {
+            root.querySelectorAll('[data-dshn-sel]').forEach((m) => m.remove());
+            const r = document.createRange();
+            r.selectNodeContents(root);
+            r.collapse(false);
+            sel.removeAllRanges();
+            sel.addRange(r);
+          }
+        }
+        document.execCommand('formatBlock', false, tag);
         saveSelection();
         commitHtml();
         syncFoldToggles();
@@ -1943,11 +2132,11 @@ window.__ModuleLoader__.load({
           ToolButton({ title: t('highlight'), onAction: () => { saveSelection(); setPopover(popover === 'hiliteColor' ? null : 'hiliteColor'); }, children: highlightGlyph() }),
           ToolButton({ title: t('fontSize'), onAction: () => { saveSelection(); setPopover(popover === 'fontSize' ? null : 'fontSize'); }, children: fontSizeGlyph() }),
           Sep(),
-          ToolButton({ title: t('h1'), onAction: () => runCommand('formatBlock', 'h1'), children: ICON_H1 }),
-          ToolButton({ title: t('h2'), onAction: () => runCommand('formatBlock', 'h2'), children: ICON_H2 }),
-          ToolButton({ title: t('h3'), onAction: () => runCommand('formatBlock', 'h3'), children: ICON_H3 }),
-          ToolButton({ title: t('paragraph'), onAction: () => runCommand('formatBlock', 'p'), children: ICON_PARAGRAPH }),
-          ToolButton({ title: t('quote'), onAction: () => runCommand('formatBlock', 'blockquote'), children: ICON_QUOTE }),
+          ToolButton({ title: t('h1'), onAction: () => applyBlockFormat('h1'), children: ICON_H1 }),
+          ToolButton({ title: t('h2'), onAction: () => applyBlockFormat('h2'), children: ICON_H2 }),
+          ToolButton({ title: t('h3'), onAction: () => applyBlockFormat('h3'), children: ICON_H3 }),
+          ToolButton({ title: t('paragraph'), onAction: () => applyBlockFormat('p'), children: ICON_PARAGRAPH }),
+          ToolButton({ title: t('quote'), onAction: () => applyBlockFormat('blockquote'), children: ICON_QUOTE }),
           Sep(),
           ToolButton({ title: t('bulletList'), onAction: () => runCommand('insertUnorderedList'), children: ICON_UL }),
           ToolButton({ title: t('orderedList'), onAction: () => runCommand('insertOrderedList'), children: ICON_OL }),
